@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Pizza Zmani – בונה הצעת מחיר v2.11.1</title>
+<title>Pizza Zmani – בונה הצעת מחיר v2.12.0</title>
 <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;700;900&family=Heebo:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -128,6 +128,11 @@ body.view-split .split-layout{display:grid;grid-template-columns:380px 1fr;min-h
 .dbadge{font-size:0.58rem;padding:1px 4px;border-radius:3px;font-weight:600;}
 .dbadge-vegan{background:#E8F5E9;color:#2E7D32;}
 .dbadge-gf{background:#E3F2FD;color:#1565C0;}
+.diet-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;}
+.diet-chip{padding:5px 11px;border-radius:20px;border:1.5px solid var(--border);background:white;cursor:pointer;font-size:0.8rem;font-weight:600;color:var(--navy);font-family:inherit;}
+.diet-chip.on{border-color:#B71C1C;background:#FFEBEE;color:#B71C1C;}
+.diet-allergy{flex:1;min-width:150px;display:flex;align-items:center;gap:5px;font-size:0.78rem;font-weight:700;color:#B71C1C;}
+.diet-allergy input{flex:1;}
 .dbadge-allergy{background:#FFEBEE;color:#B71C1C;}
 .dish-price{text-align:left;flex-shrink:0;min-width:60px;}
 .dish-price-base{font-weight:700;font-size:0.78rem;color:var(--green);}
@@ -381,7 +386,7 @@ body.edit-mode-active .unav-btn{bottom:84px !important;} /* v2.9.0: לא מכס�
     <button class="btn" style="background:#0369a1;color:white;" onclick="sendReservation()" title="שריון תאריך בלבד, בלי תפריט או מחיר — ללקוח שעדיין לא החליט מה הוא רוצה לאכול">📅 שלח לשריון</button>
     <button class="btn" style="background:#7c3aed;color:white;" onclick="openEventModal()">🎉 הפקת אירוע</button>
   </div>
-  <div class="version">v2.11.1 <span class="signout-link" onclick="doSignOut()">🔒 התנתק</span></div>
+  <div class="version">v2.12.0 <span class="signout-link" onclick="doSignOut()">🔒 התנתק</span></div>
 </div>
 
 <!-- SPLIT LAYOUT WRAPPER -->
@@ -421,7 +426,13 @@ body.edit-mode-active .unav-btn{bottom:84px !important;} /* v2.9.0: לא מכס�
         <div class="fg"><label>כתובת האירוע</label><input type="text" id="cl-address" placeholder="רחוב ומספר, עיר" oninput="syncPreview()"></div>
       </div>
       <div class="form-row single">
-        <div class="fg"><label>הערות / אלרגיות / בקשות מיוחדות</label><textarea id="cl-notes" placeholder="אלרגיות ידועות, בקשות מיוחדות..." oninput="syncPreview()"></textarea></div>
+        <div class="fg"><label>הערות / אלרגיות / בקשות מיוחדות</label><textarea id="cl-notes" placeholder="אלרגיות ידועות, בקשות מיוחדות..." oninput="syncPreview()"></textarea>
+          <!-- v2.12.0: סימוני תזונה — מופיעים בראש דף העובד -->
+          <div class="diet-row">
+            <button type="button" class="diet-chip" id="diet-vegan" onclick="toggleDiet('vegan')">🌱 טבעוני</button>
+            <button type="button" class="diet-chip" id="diet-gf" onclick="toggleDiet('gf')">🌾 ללא גלוטן</button>
+            <label class="diet-allergy">⚠️ אלרגיה ל: <input type="text" id="diet-allergy" placeholder="אגוזים, שומשום..." oninput="setDietAllergy(this.value)"></label>
+          </div></div>
       </div>
       <div class="form-row single">
         <div class="fg"><label>שם קובץ PDF (אופציונלי)</label><input type="text" id="cl-filename" placeholder="הצעה_כהן_מאי_2026"></div>
@@ -803,7 +814,7 @@ let allDishes = [], allCats = [], selectedDishes = new Set(), activeCats = new S
 
 // סדר קבוע למנות בתוך קטגוריות מסוימות (לא לפי מיון DB אקראי)
 const CATEGORY_DISH_ORDER = {
-  'פיצות': ['פיצה אדומה','פיצה ירוקה','פיצה צהובה','פיצה סגולה','פיצה לבנה','מאפייה מהטאבון']
+  'פיצות': ['פיצה אדומה','פיצה ירוקה','פיצה צהובה','פיצה סגולה','פיצה לבנה','פיצה טבעונית','פיצה ללא גלוטן','מאפייה מהטאבון']
 };
 function sortByCategoryOrder(cat, dishes) {
   const order = CATEGORY_DISH_ORDER[cat];
@@ -989,6 +1000,7 @@ async function loadExistingQuote(id) {
   if (data.dish_subopts && typeof data.dish_subopts === 'object') {
     dishSubOpts = data.dish_subopts;
   }
+  renderDiet();
   if (data.dish_notes && typeof data.dish_notes === 'object') {
     dishNotes = data.dish_notes;
   }
@@ -2038,6 +2050,25 @@ const DISH_SUBOPTIONS = {
 let dishSubOpts={};
 let dishNotes={};
 
+// ── v2.12.0: סימוני תזונה לאירוע (טבעוני / ללא גלוטן / אלרגיה) — נשמר ב-dish_subopts._diet, בלי עמודה חדשה ──
+function getDiet(){ if(!dishSubOpts._diet) dishSubOpts._diet = {vegan:false, gf:false, allergy:''}; return dishSubOpts._diet; }
+function toggleDiet(k){ const d=getDiet(); d[k]=!d[k]; renderDiet(); }
+function setDietAllergy(v){ getDiet().allergy = v; }
+function renderDiet(){
+  const d = dishSubOpts._diet || {};
+  const v=document.getElementById('diet-vegan'), g=document.getElementById('diet-gf'), a=document.getElementById('diet-allergy');
+  if(v) v.classList.toggle('on', !!d.vegan);
+  if(g) g.classList.toggle('on', !!d.gf);
+  if(a && document.activeElement!==a) a.value = d.allergy || '';
+}
+function dietText(){
+  const d = dishSubOpts._diet || {}, out = [];
+  if(d.vegan) out.push('🌱 טבעוני');
+  if(d.gf) out.push('🌾 ללא גלוטן');
+  if((d.allergy||'').trim()) out.push('⚠️ אלרגיה ל: '+d.allergy.trim());
+  return out.join('  ·  ');
+}
+
 // returns the chosen sub-option labels for a dish (e.g. "רוזה, עגבניות") or '' if none
 function getSubOptLabel(d){
   const def=DISH_SUBOPTIONS[d.name];
@@ -2304,6 +2335,7 @@ async function generatePDF(workerMode, inPlace){
   const clientPhone = document.getElementById('cl-phone').value||'';
   const clientAddr  = document.getElementById('cl-address').value||'';
   const clientNotes = document.getElementById('cl-notes').value||'';
+  const dietStr     = dietText(); // v2.12.0
   const eventType   = getEventType()||'';
   const dateVal     = document.getElementById('cl-date').value;
   const timeVal     = document.getElementById('cl-time').value;
@@ -2421,6 +2453,7 @@ html,body{direction:rtl;font-family:'Heebo',Arial,sans-serif;background:white;}
 .facts{display:flex;flex-wrap:wrap;gap:4px calc(var(--s)*22px);margin-top:calc(var(--s)*6px);font-size:calc(var(--s)*14px);font-weight:600;}
 .guests{background:#243660;color:#fff;display:flex;gap:calc(var(--s)*22px);padding:calc(var(--s)*7px) calc(var(--s)*14px);border-radius:0 0 8px 8px;font-size:calc(var(--s)*13px);}
 .guests b{color:#C9A84C;font-size:calc(var(--s)*20px);margin-inline-start:5px;}
+.diet{margin-top:calc(var(--s)*8px);background:#FFEBEE;border:2.5px solid #B71C1C;border-radius:8px;padding:calc(var(--s)*7px) calc(var(--s)*12px);font-size:calc(var(--s)*17px);font-weight:800;color:#B71C1C;}
 .notes{margin-top:calc(var(--s)*8px);background:#FFF3CC;border:2px solid #C9A84C;border-radius:8px;padding:calc(var(--s)*7px) calc(var(--s)*12px);font-size:calc(var(--s)*14px);font-weight:600;color:#5a3d00;white-space:pre-line;}
 .cat{margin-top:calc(var(--s)*10px);}
 .cat-h{font-size:calc(var(--s)*17px);font-weight:800;color:#1B2A4A;border-bottom:2.5px solid #C9A84C;padding-bottom:2px;margin-bottom:calc(var(--s)*4px);display:flex;justify-content:space-between;align-items:baseline;}
@@ -2439,16 +2472,18 @@ html,body{direction:rtl;font-family:'Heebo',Arial,sans-serif;background:white;}
 <div class="hd"><div class="hd-top"><div class="client">${clientName}</div><div style="display:flex;gap:6px;align-items:center;">${eventType?`<div class="badge">${eventType}</div>`:''}<div class="balls">🍕 ${loadedDoughBalls!=null?loadedDoughBalls:Math.ceil((g.adults+g.kids)*0.8)} כדורים</div></div></div>
 <div class="facts"><span>📅 ${dateStr}</span><span>🕐 ${timeStr}</span>${clientAddr?`<a id="ad" href="https://waze.com/ul?q=${encodeURIComponent(clientAddr)}&navigate=yes" style="color:inherit;text-decoration:none">📍 ${clientAddr}</a>`:''}${clientPhone?`<a id="ph" dir="ltr" href="tel:${clientPhone.replace(/[^\d+]/g,'')}" style="color:inherit;text-decoration:none">📞 ${clientPhone}</a><a id="wa" href="https://wa.me/${clientPhone.replace(/\D/g,'').replace(/^0/,'972')}" style="background:#25D366;color:#fff;text-decoration:none;font-size:calc(var(--s)*12px);font-weight:700;padding:1px 9px;border-radius:20px;">💬 וואטסאפ</a>`:''}</div></div>
 <div class="guests"><span>סה"כ<b>${total}</b></span><span>מבוגרים<b>${g.adults}</b></span><span>ילדים<b>${g.kids}</b></span><span>פעוטות<b>${g.babies}</b></span></div>
+${dietStr?`<div class="diet">${dietStr}</div>`:''}
 ${clientNotes?`<div class="notes">📝 ${clientNotes}</div>`:''}
 ${wMenu}
 </div>
 <script>
 // v2.9.8: דף העובד לא מדפיס לבד — בוחרים למעלה הדפסה או שליחה בוואטסאפ
-var FN=${JSON.stringify(filename)}, CLIENT=${JSON.stringify(clientName)}, pdfBlob=null;
+var FN=${JSON.stringify(filename)}, CLIENT=${JSON.stringify(clientName)}, DIET=${JSON.stringify(dietStr)}, pdfBlob=null;
 // v2.10.2: קישורים בתוך PDF לא תמיד עובדים בטלפון (תלוי בתוכנה שפותחת את הקובץ) —
 // לכן הפרטים נשלחים גם כטקסט בהודעה, ושם וואטסאפ תמיד מאפשר לחייג/לנווט בלחיצה
 function detailsMsg(){
   var ph=document.getElementById('ph'), ad=document.getElementById('ad'), L=['תפריט לאירוע: '+CLIENT];
+  if(DIET) L.push(DIET);
   if(ph) L.push('📞 '+ph.textContent.replace('📞','').trim());
   // וויז: קישור https בשורה משלו — בוואטסאפ הוא לחיץ ופותח ישר את אפליקציית וויז (כמו שהטלפון לחיץ לחיוג)
   if(ad) L.push('📍 '+ad.textContent.replace('📍','').trim(), '🚗 ניווט בוויז 👇', ad.getAttribute('href'));
@@ -2674,7 +2709,8 @@ function openPrintWindow(html, inPlace){
 function resetAll(){
   if(!confirm('לאפס?'))return;
   selectedDishes.clear();
-  if (dishSubOpts) delete dishSubOpts._package;
+  if (dishSubOpts) { delete dishSubOpts._package; delete dishSubOpts._diet; }
+  renderDiet();
   finalPriceOverride = { adult: null, kid: null };
   const raA = document.getElementById('reset-final-adult'); if (raA) raA.style.display = 'none';
   const raK = document.getElementById('reset-final-kid');   if (raK) raK.style.display = 'none';
