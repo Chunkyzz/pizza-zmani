@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Pizza Zmani – ניהול הצעות מחיר v1.9.0</title>
+<title>Pizza Zmani – ניהול הצעות מחיר v1.9.1</title>
 <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;700;900&family=Heebo:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -272,7 +272,7 @@ tbody td{padding:9px 14px;font-size:0.85rem;vertical-align:middle;}
     <a href="quote-builder.html" class="btn btn-gold btn-sm">+ הצעה חדשה</a>
     <a href="quote-admin.html" class="btn btn-ghost btn-sm" style="color:white;border-color:rgba(255,255,255,0.3);">ניהול מנות</a>
   </div>
-  <div class="version">v1.9.0<span class="signout-link" onclick="doSignOut()">🔒 התנתק</span></div>
+  <div class="version">v1.9.1<span class="signout-link" onclick="doSignOut()">🔒 התנתק</span></div>
 </div>
 
 <div class="main">
@@ -917,9 +917,16 @@ const sbA = supabase.createClient('https://qgmyaxxzebwcatetbngs.supabase.co','sb
 let allQuotes = [];
 let selectedIds = new Set();
 let currentSubTab = 'active'; let currentTab = 'active';
-// v1.9.0: הצעה = טיוטה שעוד לא נשלחה לחתימה/שריון; כל השאר = אירוע
+// v1.9.1: הצעה = טיוטה או נשלח לחתימה וממתין; עובר לאירוע כשהלקוח חותם / שריון / העברה ידנית (🎉 לאירוע)
 let kindFilter = (()=>{ try{ return localStorage.getItem('qm_kind')||'all'; }catch(e){ return 'all'; } })();
-const quoteKind = q => ((q.status||'draft')==='draft') ? 'offer' : 'event';
+const quoteKind = q => (['draft','pending'].includes(q.status||'draft')) ? 'offer' : 'event';
+async function convertToEvent(id, name){
+  if(!confirm('להעביר את '+name+' לאירועים (מאושר)?\nלמקרה שהלקוח סגר בלי לחתום.')) return;
+  const { error } = await sb.from('qz_quotes').update({ status:'approved' }).eq('id', id);
+  if (error) { showToast('שגיאה: '+error.message,'error'); return; }
+  showToast('עבר לאירועים 🎉','success');
+  await loadQuotes();
+}
 function setKindFilter(k){ kindFilter=k; try{ localStorage.setItem('qm_kind',k); }catch(e){} paintKindFilter(); clearSelection(); renderQuotes(); }
 function paintKindFilter(){ document.querySelectorAll('#kindFilter button').forEach(b=>b.classList.toggle('on', b.dataset.k===kindFilter)); }
 
@@ -1059,8 +1066,9 @@ function renderQuotes() {
         ${q._changeRequest?`<div style="margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#E3F2FD;color:#1565C0;font-size:0.72rem;font-weight:600;padding:5px 10px;border-radius:6px;border:1.5px solid #90CAF9;">🔄 בקשת שינוי מהלקוח: "${q._changeRequest}" <button class="btn btn-navy btn-sm" style="padding:2px 9px;font-size:0.68rem;" onclick="event.stopPropagation();resolveChangeRequest(${q.id})">✓ טופל</button></div>`:''}
       </div>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
-        <span class="badge ${kind==='offer'?'badge-offer':(badgeMap[status]||'badge-draft')}">${kind==='offer'?'✨ הצעה':(statusMap[status]||status)}</span>
+        <span class="badge ${kind==='offer'?'badge-offer':(badgeMap[status]||'badge-draft')}">${kind==='offer'?(status==='pending'?'✍️ ממתין לחתימה':'✨ הצעה'):(statusMap[status]||status)}</span>
         <div class="quote-actions" onclick="event.stopPropagation()">
+          ${kind==='offer'?`<button class="btn btn-sm" style="background:#1B2A4A;color:#E8C56A;font-weight:700;" onclick="convertToEvent(${q.id},'${(q.client_name||'').replace(/'/g,'')}')" title="הלקוח סגר בלי לחתום — העבר לאירועים">🎉 לאירוע</button>`:''}
           <button class="btn btn-navy btn-sm" onclick="openBuilder(${q.id})" title="עריכה מלאה">📝</button>
           <button class="btn btn-gold btn-sm" onclick="openPDFFromManager(${q.id})" title="PDF">📄</button>
           <button class="btn btn-ghost btn-sm" onclick="openWorkerPrint(${q.id})" title="תפריט לעובד — הדפסה או וואטסאפ">🧑‍🍳</button>
