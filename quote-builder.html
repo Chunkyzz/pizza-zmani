@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Pizza Zmani – בונה הצעת מחיר v2.14.2</title>
+<title>Pizza Zmani – בונה הצעת מחיר v2.14.3</title>
 <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;700;900&family=Heebo:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -387,7 +387,7 @@ body.edit-mode-active .unav-btn{bottom:84px !important;} /* v2.9.0: לא מכס�
     <button class="btn" style="background:#0369a1;color:white;" onclick="sendReservation()" title="שריון תאריך בלבד, בלי תפריט או מחיר — ללקוח שעדיין לא החליט מה הוא רוצה לאכול">📅 שלח לשריון</button>
     <button class="btn" style="background:#7c3aed;color:white;" onclick="openEventModal()">🎉 הפקת אירוע</button>
   </div>
-  <div class="version">v2.14.2 <span class="signout-link" onclick="doSignOut()">🔒 התנתק</span></div>
+  <div class="version">v2.14.3 <span class="signout-link" onclick="doSignOut()">🔒 התנתק</span></div>
 </div>
 
 <!-- SPLIT LAYOUT WRAPPER -->
@@ -2763,7 +2763,7 @@ async function generateOffer(inPlace){
   const ctaUrl = base+'quote-interest.html?q='+encodeURIComponent(qid||'')+'&n='+encodeURIComponent(clientName)+'&p='+encodeURIComponent((document.getElementById('cl-phone').value||'').trim());
   const rawPhone = (document.getElementById('cl-phone').value||'').replace(/\D/g,'');
   const waPhone = rawPhone ? rawPhone.replace(/^0/,'972') : '';
-  const fileName = 'Pizza_Zmani_הצעת_מחיר_'+clientName.replace(/[^\p{L}\p{N} _-]/gu,'').trim().replace(/\s+/g,'_')+'.pdf';
+  const fileName = 'Pizza_Zmani_Offer_'+new Date().toISOString().slice(0,10)+'.pdf'; // v2.14.3: שם באנגלית — שם בעברית יוצא ג'יבריש בוואטסאפ
   const F = 'https://cdn.jsdelivr.net/npm/@fontsource/';
   const fonts = [['Heebo',300,'heebo@5/files/heebo-hebrew-300-normal'],['Heebo',400,'heebo@5/files/heebo-hebrew-400-normal'],['Heebo',500,'heebo@5/files/heebo-hebrew-500-normal'],['Heebo',700,'heebo@5/files/heebo-hebrew-700-normal'],
     ['Heebo',700,'heebo@5/files/heebo-latin-700-normal'],['Frank',700,'frank-ruhl-libre@5/files/frank-ruhl-libre-hebrew-700-normal'],['Frank',900,'frank-ruhl-libre@5/files/frank-ruhl-libre-hebrew-900-normal'],
@@ -2902,7 +2902,7 @@ function download(){
   if(!pdfBlob){ window.print(); return; }
   var a=document.createElement('a'); a.href=URL.createObjectURL(pdfBlob); a.download=FN; document.body.appendChild(a); a.click(); a.remove();
 }
-function waText(){ return 'היי '+CLIENT+' 👋\\nמצורפת הצעת המחיר מפיצה זמני 🍕'+(pdfUrl?'\\n'+pdfUrl:'')+'\\n\\nמעוניינים להתקדם? יש כפתור בתחתית ההצעה 🙂'; }
+function waText(){ return 'היי '+CLIENT+',\\nמצורפת הצעת המחיר מפיצה זמני'+(pdfUrl?':\\n'+pdfUrl:'')+'\\n\\nמעוניינים להתקדם? יש כפתור בתחתית ההצעה.'; } // v2.14.3: בלי אימוג'י — וואטסאפ בווינדוס מציג אותם כ-�
 function sendClient(){
   var hint=document.getElementById('hint');
   if(!PHONE){ share(); return; }
