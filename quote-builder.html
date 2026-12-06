@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Pizza Zmani – בונה הצעת מחיר v2.14.3</title>
+<title>Pizza Zmani – בונה הצעת מחיר v2.14.4</title>
 <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;700;900&family=Heebo:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -387,7 +387,7 @@ body.edit-mode-active .unav-btn{bottom:84px !important;} /* v2.9.0: לא מכס�
     <button class="btn" style="background:#0369a1;color:white;" onclick="sendReservation()" title="שריון תאריך בלבד, בלי תפריט או מחיר — ללקוח שעדיין לא החליט מה הוא רוצה לאכול">📅 שלח לשריון</button>
     <button class="btn" style="background:#7c3aed;color:white;" onclick="openEventModal()">🎉 הפקת אירוע</button>
   </div>
-  <div class="version">v2.14.3 <span class="signout-link" onclick="doSignOut()">🔒 התנתק</span></div>
+  <div class="version">v2.14.4 <span class="signout-link" onclick="doSignOut()">🔒 התנתק</span></div>
 </div>
 
 <!-- SPLIT LAYOUT WRAPPER -->
@@ -2930,7 +2930,9 @@ window.onload=function(){ var go=function(){ fit(); makePdf(); }; (document.font
   // v2.14.0: העלאת ה-PDF ל-Supabase Storage (באקט offers) — כדי לשלוח ללקוח קישור ישר לשיחה שלו בוואטסאפ
   window.__offerUpload = async (blob) => {
     const path = (qid||'x')+'/'+Date.now()+'.pdf';
-    const { error } = await sb.storage.from('offers').upload(path, blob, { contentType:'application/pdf', upsert:true });
+    // v2.14.4: בלי upsert (דורש גם הרשאת SELECT ונכשל ב-RLS); הקובץ מומר ל-Blob של החלון הזה (הגיע מחלון ההצעה)
+    const file = new Blob([await blob.arrayBuffer()], { type:'application/pdf' });
+    const { error } = await sb.storage.from('offers').upload(path, file, { contentType:'application/pdf' });
     if (error) throw error;
     return sb.storage.from('offers').getPublicUrl(path).data.publicUrl;
   };
