@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Pizza Zmani – ניהול הצעות מחיר v1.9.1</title>
+<title>Pizza Zmani – ניהול הצעות מחיר v1.9.2</title>
 <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;700;900&family=Heebo:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -272,7 +272,7 @@ tbody td{padding:9px 14px;font-size:0.85rem;vertical-align:middle;}
     <a href="quote-builder.html" class="btn btn-gold btn-sm">+ הצעה חדשה</a>
     <a href="quote-admin.html" class="btn btn-ghost btn-sm" style="color:white;border-color:rgba(255,255,255,0.3);">ניהול מנות</a>
   </div>
-  <div class="version">v1.9.1<span class="signout-link" onclick="doSignOut()">🔒 התנתק</span></div>
+  <div class="version">v1.9.2<span class="signout-link" onclick="doSignOut()">🔒 התנתק</span></div>
 </div>
 
 <div class="main">
@@ -1068,6 +1068,7 @@ function renderQuotes() {
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
         <span class="badge ${kind==='offer'?'badge-offer':(badgeMap[status]||'badge-draft')}">${kind==='offer'?(status==='pending'?'✍️ ממתין לחתימה':'✨ הצעה'):(statusMap[status]||status)}</span>
         <div class="quote-actions" onclick="event.stopPropagation()">
+          ${kind==='offer'?`<button class="btn btn-sm" style="background:#C9A84C;color:#1B2A4A;font-weight:700;" onclick="window.open('quote-builder.html?id=${q.id}&action=offer','_blank')" title="שלח שוב את הצעת המחיר ללקוח">✨</button>`:''}
           ${kind==='offer'?`<button class="btn btn-sm" style="background:#1B2A4A;color:#E8C56A;font-weight:700;" onclick="convertToEvent(${q.id},'${(q.client_name||'').replace(/'/g,'')}')" title="הלקוח סגר בלי לחתום — העבר לאירועים">🎉 לאירוע</button>`:''}
           <button class="btn btn-navy btn-sm" onclick="openBuilder(${q.id})" title="עריכה מלאה">📝</button>
           <button class="btn btn-gold btn-sm" onclick="openPDFFromManager(${q.id})" title="PDF">📄</button>

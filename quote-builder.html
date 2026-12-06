@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Pizza Zmani – בונה הצעת מחיר v2.14.0</title>
+<title>Pizza Zmani – בונה הצעת מחיר v2.14.1</title>
 <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;700;900&family=Heebo:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -387,7 +387,7 @@ body.edit-mode-active .unav-btn{bottom:84px !important;} /* v2.9.0: לא מכס�
     <button class="btn" style="background:#0369a1;color:white;" onclick="sendReservation()" title="שריון תאריך בלבד, בלי תפריט או מחיר — ללקוח שעדיין לא החליט מה הוא רוצה לאכול">📅 שלח לשריון</button>
     <button class="btn" style="background:#7c3aed;color:white;" onclick="openEventModal()">🎉 הפקת אירוע</button>
   </div>
-  <div class="version">v2.14.0 <span class="signout-link" onclick="doSignOut()">🔒 התנתק</span></div>
+  <div class="version">v2.14.1 <span class="signout-link" onclick="doSignOut()">🔒 התנתק</span></div>
 </div>
 
 <!-- SPLIT LAYOUT WRAPPER -->
@@ -841,6 +841,15 @@ async function init() {
   // הגעה מ-quotes-manager עם כוונה להדפיס ישירות (📄 מלא / 🧑‍🍳 לעובד)
   // v2.9.5: ההדפסה נפתחת באותה לשונית — חלון popup בלי לחיצה נחסם ע"י הדפדפן
   const act = params.get('action');
+  // v2.14.1: ✨ שליחה חוזרת של הצעה מ-quotes-manager — כפתור בולט שהלחיצה עליו פותחת את חלון ההצעה (בלי חסימת חלונות)
+  if (editId && act === 'offer') {
+    const ob=document.createElement('div');
+    ob.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(27,42,74,.55);display:flex;align-items:center;justify-content:center;';
+    ob.innerHTML='<button style="font-family:inherit;font-size:1.3rem;font-weight:800;background:linear-gradient(180deg,#E8C56A,#C9A84C);color:#1B2A4A;border:none;border-radius:40px;padding:18px 34px;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.3)">✨ פתח את הצעת המחיר</button>';
+    ob.querySelector('button').onclick=()=>{ ob.remove(); generateOffer(); };
+    ob.onclick=e=>{ if(e.target===ob) ob.remove(); };
+    document.body.appendChild(ob);
+  }
   if (editId && (act === 'pdf' || act === 'worker' || act === 'workershare')) {
     setMode('preview');
     generatePDF(act !== 'pdf', true); // workershare נשאר רק לתאימות לקישורים ישנים
@@ -3117,6 +3126,7 @@ checkAuth();
     <button class="btn-cancel-changes" onclick="sendApproval()" style="background:rgba(46,107,79,0.3);border-color:rgba(46,107,79,0.6);">📨 שלח לאישור</button>
     <button class="btn-cancel-changes" onclick="sendReservation()" style="background:rgba(3,105,161,0.3);border-color:rgba(3,105,161,0.6);" title="שריון תאריך בלבד, בלי תפריט או מחיר">📅 שלח לשריון</button>
     <button class="btn-cancel-changes" onclick="openAmalfiFromEdit()" style="background:rgba(8,145,178,0.25);border-color:rgba(8,145,178,0.5);">🥦 אמלפי</button>
+    <button class="btn-cancel-changes" onclick="generateOffer()" style="background:#C9A84C;border-color:#E8C56A;color:#1B2A4A;font-weight:700;" title="הצעת מחיר מעוצבת — גם לשליחה חוזרת ללקוח">✨ הצעת מחיר</button>
     <button class="btn-cancel-changes" onclick="generatePDF()" style="background:rgba(201,168,76,0.25);border-color:rgba(201,168,76,0.5);">📄 PDF</button>
     <button class="btn-cancel-changes" onclick="generatePDF(true)" title="מדפיס רק את דף התפריט, בלי תנאים — לעובד בשטח">🧑‍🍳 לעובד</button>
     <button class="btn-cancel-changes" id="edit-preview-btn" onclick="toggleEditPreview()" style="background:rgba(255,255,255,0.18);border-color:rgba(255,255,255,0.5);">👁️ תצוגה</button>
