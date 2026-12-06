@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Pizza Zmani – ניהול הצעות מחיר v1.8.0</title>
+<title>Pizza Zmani – ניהול הצעות מחיר v1.9.0</title>
 <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;700;900&family=Heebo:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -83,6 +83,17 @@ body{font-family:'Heebo',sans-serif;background:var(--cream);color:var(--text);mi
 .badge-pending{background:#FFF3E0;color:#E65100;}
 .badge-reserved{background:#E0F2FE;color:#075985;}
 .badge-past{background:#FFEBEE;color:#B71C1C;}
+/* v1.9.0: הפרדה בין הצעות לאירועים */
+.badge-offer{background:#C9A84C;color:#1B2A4A;}
+.quote-card.k-event{border-right:7px solid #1B2A4A;}
+.quote-card.k-offer{border-right:7px solid #C9A84C;background:#FFF8E6;border-style:dashed solid dashed dashed;}
+.quote-card.k-offer.selected{background:#FAFAFF;}
+.kind-filter{display:flex;width:fit-content;margin:-6px 0 16px;border:1.5px solid var(--border);border-radius:30px;overflow:hidden;background:#fff;}
+.kind-filter button{font-family:inherit;font-size:0.85rem;font-weight:700;border:none;background:none;padding:8px 18px;cursor:pointer;color:var(--navy);}
+.kind-filter button.on[data-k="all"]{background:var(--navy);color:#fff;}
+.kind-filter button.on[data-k="event"]{background:var(--navy);color:#fff;}
+.kind-filter button.on[data-k="offer"]{background:#C9A84C;color:#1B2A4A;}
+.offer-chip{display:inline-block;margin-right:6px;font-size:0.7rem;font-weight:700;color:#7A5200;}
 .quote-actions{display:flex;gap:6px;flex-shrink:0;}
 
 /* EMPTY */
@@ -261,7 +272,7 @@ tbody td{padding:9px 14px;font-size:0.85rem;vertical-align:middle;}
     <a href="quote-builder.html" class="btn btn-gold btn-sm">+ הצעה חדשה</a>
     <a href="quote-admin.html" class="btn btn-ghost btn-sm" style="color:white;border-color:rgba(255,255,255,0.3);">ניהול מנות</a>
   </div>
-  <div class="version">v1.8.1<span class="signout-link" onclick="doSignOut()">🔒 התנתק</span></div>
+  <div class="version">v1.9.0<span class="signout-link" onclick="doSignOut()">🔒 התנתק</span></div>
 </div>
 
 <div class="main">
@@ -299,6 +310,12 @@ tbody td{padding:9px 14px;font-size:0.85rem;vertical-align:middle;}
   <div style="display:flex;gap:0;background:var(--cream2);border-radius:8px;overflow:hidden;width:fit-content;margin-bottom:16px;border:1px solid var(--border);">
     <button class="tab active" id="subtab-active" style="border-radius:0;font-size:0.82rem;padding:8px 18px;" onclick="switchSubTab('active',this)">📅 פעילים</button>
     <button class="tab" id="subtab-history" style="border-radius:0;font-size:0.82rem;padding:8px 18px;" onclick="switchSubTab('history',this)">📁 היסטוריה</button>
+  </div>
+  <!-- v1.9.0: סינון לפי סוג — אירועים / הצעות -->
+  <div class="kind-filter" id="kindFilter">
+    <button data-k="all" onclick="setKindFilter('all')">הכל</button>
+    <button data-k="event" onclick="setKindFilter('event')">🎉 אירועים</button>
+    <button data-k="offer" onclick="setKindFilter('offer')">✨ הצעות</button>
   </div>
 
   <!-- QUOTES LIST -->
@@ -900,10 +917,16 @@ const sbA = supabase.createClient('https://qgmyaxxzebwcatetbngs.supabase.co','sb
 let allQuotes = [];
 let selectedIds = new Set();
 let currentSubTab = 'active'; let currentTab = 'active';
+// v1.9.0: הצעה = טיוטה שעוד לא נשלחה לחתימה/שריון; כל השאר = אירוע
+let kindFilter = (()=>{ try{ return localStorage.getItem('qm_kind')||'all'; }catch(e){ return 'all'; } })();
+const quoteKind = q => ((q.status||'draft')==='draft') ? 'offer' : 'event';
+function setKindFilter(k){ kindFilter=k; try{ localStorage.setItem('qm_kind',k); }catch(e){} paintKindFilter(); clearSelection(); renderQuotes(); }
+function paintKindFilter(){ document.querySelectorAll('#kindFilter button').forEach(b=>b.classList.toggle('on', b.dataset.k===kindFilter)); }
 
 // ══ INIT ══
 async function init() {
   loadLocalState();
+  paintKindFilter();
   await loadDishes();
   await loadQuotes();
   await loadLeads();
@@ -983,6 +1006,7 @@ function renderQuotes() {
     const isPast = q.event_date && new Date(q.event_date) < today;
     if (currentSubTab === 'active' && isPast) return false;
     if (currentSubTab === 'history' && !isPast) return false;
+    if (kindFilter !== 'all' && quoteKind(q) !== kindFilter) return false;
     if (search && !(q.client_name||'').toLowerCase().includes(search) &&
         !(q.event_type||'').toLowerCase().includes(search)) return false;
     return true;
@@ -993,7 +1017,7 @@ function renderQuotes() {
   if (!quotes.length) {
     list.innerHTML = '<div class="empty"><div class="empty-icon">' +
       (currentTab==='active'?'📅':'📁') + '</div><div>' +
-      (currentTab==='active'?'אין אירועים פעילים':'אין היסטוריה') + '</div></div>';
+      (kindFilter==='offer'?'אין הצעות':(currentTab==='active'?'אין אירועים פעילים':'אין היסטוריה')) + '</div></div>';
     return;
   }
 
@@ -1010,11 +1034,13 @@ function renderQuotes() {
     const statusMap = {draft:'טיוטה',reserved:'שריון',pending:'ממתין',approved:'מאושר',cancelled:'מבוטל',postponed:'נדחה'};
     const badgeMap  = {draft:'badge-draft',reserved:'badge-reserved',pending:'badge-pending',approved:'badge-approved',cancelled:'badge-past',postponed:'badge-past'};
     const status = q.status || 'draft';
+    const kind = quoteKind(q);
+    const offerSent = q.dish_subopts && q.dish_subopts._offer;
 
-    return `<div class="quote-card${sel?' selected':''}${isPast?' past':''}" onclick="toggleSelect(${q.id}, event)">
+    return `<div class="quote-card k-${kind}${sel?' selected':''}${isPast?' past':''}" onclick="toggleSelect(${q.id}, event)">
       <div class="quote-checkbox">${sel?'✓':''}</div>
       <div class="quote-info">
-        <div class="quote-name">${q.client_name||'—'}</div>
+        <div class="quote-name">${q.client_name||'—'}${offerSent?`<span class="offer-chip">✨ הצעה נשלחה ${new Date(offerSent+'T12:00:00').toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})}</span>`:''}</div>
         <div class="quote-meta">
           <span>📅 <strong>${dateStr}</strong></span>
           ${q.event_time?`<span>🕐 <strong>${q.event_time.slice(0,5)}</strong></span>`:''}
@@ -1033,7 +1059,7 @@ function renderQuotes() {
         ${q._changeRequest?`<div style="margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#E3F2FD;color:#1565C0;font-size:0.72rem;font-weight:600;padding:5px 10px;border-radius:6px;border:1.5px solid #90CAF9;">🔄 בקשת שינוי מהלקוח: "${q._changeRequest}" <button class="btn btn-navy btn-sm" style="padding:2px 9px;font-size:0.68rem;" onclick="event.stopPropagation();resolveChangeRequest(${q.id})">✓ טופל</button></div>`:''}
       </div>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
-        <span class="badge ${badgeMap[status]||'badge-draft'}">${statusMap[status]||status}</span>
+        <span class="badge ${kind==='offer'?'badge-offer':(badgeMap[status]||'badge-draft')}">${kind==='offer'?'✨ הצעה':(statusMap[status]||status)}</span>
         <div class="quote-actions" onclick="event.stopPropagation()">
           <button class="btn btn-navy btn-sm" onclick="openBuilder(${q.id})" title="עריכה מלאה">📝</button>
           <button class="btn btn-gold btn-sm" onclick="openPDFFromManager(${q.id})" title="PDF">📄</button>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Pizza Zmani – בונה הצעת מחיר v2.13.0</title>
+<title>Pizza Zmani – בונה הצעת מחיר v2.13.1</title>
 <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;700;900&family=Heebo:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -387,7 +387,7 @@ body.edit-mode-active .unav-btn{bottom:84px !important;} /* v2.9.0: לא מכס�
     <button class="btn" style="background:#0369a1;color:white;" onclick="sendReservation()" title="שריון תאריך בלבד, בלי תפריט או מחיר — ללקוח שעדיין לא החליט מה הוא רוצה לאכול">📅 שלח לשריון</button>
     <button class="btn" style="background:#7c3aed;color:white;" onclick="openEventModal()">🎉 הפקת אירוע</button>
   </div>
-  <div class="version">v2.13.0 <span class="signout-link" onclick="doSignOut()">🔒 התנתק</span></div>
+  <div class="version">v2.13.1 <span class="signout-link" onclick="doSignOut()">🔒 התנתק</span></div>
 </div>
 
 <!-- SPLIT LAYOUT WRAPPER -->
@@ -2703,6 +2703,7 @@ window.onload=function(){setTimeout(function(){window.focus();window.print();},1
 // בלי חתימה ובלי דף תנאים. הדף מתאים את עצמו לעמוד A4 אחד (מגדיל כשיש מעט מנות, מקטין כשיש הרבה).
 async function generateOffer(inPlace){
   updatePreview();
+  dishSubOpts._offer = new Date().toISOString().slice(0,10); // v2.13.1: מסמן ב-quotes-manager "✨ הצעה נשלחה"
   const qid = await saveQuote(true);
   const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const clientName = (document.getElementById('cl-name').value||'').trim() || 'לקוח';
@@ -2916,7 +2917,7 @@ function openPrintWindow(html, inPlace){
 function resetAll(){
   if(!confirm('לאפס?'))return;
   selectedDishes.clear();
-  if (dishSubOpts) { delete dishSubOpts._package; delete dishSubOpts._diet; }
+  if (dishSubOpts) { delete dishSubOpts._package; delete dishSubOpts._diet; delete dishSubOpts._offer; }
   renderDiet();
   finalPriceOverride = { adult: null, kid: null };
   const raA = document.getElementById('reset-final-adult'); if (raA) raA.style.display = 'none';
