@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Pizza Zmani – בונה הצעת מחיר v2.13.3</title>
+<title>Pizza Zmani – בונה הצעת מחיר v2.14.0</title>
 <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;700;900&family=Heebo:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -387,7 +387,7 @@ body.edit-mode-active .unav-btn{bottom:84px !important;} /* v2.9.0: לא מכס�
     <button class="btn" style="background:#0369a1;color:white;" onclick="sendReservation()" title="שריון תאריך בלבד, בלי תפריט או מחיר — ללקוח שעדיין לא החליט מה הוא רוצה לאכול">📅 שלח לשריון</button>
     <button class="btn" style="background:#7c3aed;color:white;" onclick="openEventModal()">🎉 הפקת אירוע</button>
   </div>
-  <div class="version">v2.13.3 <span class="signout-link" onclick="doSignOut()">🔒 התנתק</span></div>
+  <div class="version">v2.14.0 <span class="signout-link" onclick="doSignOut()">🔒 התנתק</span></div>
 </div>
 
 <!-- SPLIT LAYOUT WRAPPER -->
@@ -2752,6 +2752,8 @@ async function generateOffer(inPlace){
 
   const base = location.href.replace(/[^\/]*$/,'');
   const ctaUrl = base+'quote-interest.html?q='+encodeURIComponent(qid||'')+'&n='+encodeURIComponent(clientName)+'&p='+encodeURIComponent((document.getElementById('cl-phone').value||'').trim());
+  const rawPhone = (document.getElementById('cl-phone').value||'').replace(/\D/g,'');
+  const waPhone = rawPhone ? rawPhone.replace(/^0/,'972') : '';
   const fileName = 'Pizza_Zmani_הצעת_מחיר_'+clientName.replace(/[^\p{L}\p{N} _-]/gu,'').trim().replace(/\s+/g,'_')+'.pdf';
   const F = 'https://cdn.jsdelivr.net/npm/@fontsource/';
   const fonts = [['Heebo',300,'heebo@5/files/heebo-hebrew-300-normal'],['Heebo',400,'heebo@5/files/heebo-hebrew-400-normal'],['Heebo',500,'heebo@5/files/heebo-hebrew-500-normal'],['Heebo',700,'heebo@5/files/heebo-hebrew-700-normal'],
@@ -2827,7 +2829,7 @@ html,body{font-family:Heebo,Arial,sans-serif;color:var(--ink);background:#d9d2c4
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"><\/script>
 </head><body>
-<div class="bar"><button class="wa" id="waBtn" disabled onclick="share()">⏳ מכין קובץ...</button><button class="pr" onclick="download()">⬇️ הורד PDF</button><small id="hint"></small></div>
+<div class="bar"><button class="wa" id="waBtn" disabled onclick="sendClient()">⏳ מכין קובץ...</button><button class="pr" onclick="share()">📎 שתף קובץ</button><button class="pr" onclick="download()">⬇️ הורד PDF</button><small id="hint"></small></div>
 <div class="page" id="pg">
   <div class="frame"></div>
   <div class="hero">
@@ -2850,7 +2852,7 @@ html,body{font-family:Heebo,Arial,sans-serif;color:var(--ink);background:#d9d2c4
   <div class="valid">ההצעה בתוקף ל-<b>14 יום</b> · כפוף לזמינות תאריך · גל, <bdi dir="ltr">054-203-1181</bdi></div>
 </div>
 <script>
-var FN=${JSON.stringify(fileName)}, CLIENT=${JSON.stringify(clientName)}, FONTS=${JSON.stringify(fonts)}, pdfBlob=null;
+var FN=${JSON.stringify(fileName)}, CLIENT=${JSON.stringify(clientName)}, PHONE=${JSON.stringify(waPhone)}, FONTS=${JSON.stringify(fonts)}, pdfBlob=null, pdfUrl=null;
 function fit(){
   var p=document.getElementById('pg'), s=2.1;
   p.style.setProperty('--s',s);
@@ -2875,17 +2877,31 @@ function snap(fontCss){
 }
 function makePdf(){
   var btn=document.getElementById('waBtn');
-  var ready=function(){ btn.textContent='📤 שלח ללקוח בוואטסאפ'; btn.disabled=false; };
+  var ready=function(){ btn.textContent=PHONE?'📤 שלח ל'+CLIENT+' בוואטסאפ':'📤 שלח בוואטסאפ'; btn.disabled=false; };
   if(!window.html2pdf){ ready(); return; }
   var p=document.getElementById('pg'), pr=p.getBoundingClientRect(), mm=210/pr.width, a=document.getElementById('cta'), r=a.getBoundingClientRect();
   var link={x:(r.left-pr.left)*mm, y:(r.top-pr.top)*mm, w:r.width*mm, h:r.height*mm, url:a.getAttribute('href')};
   embedFonts().then(snap).then(function(c){
     return html2pdf().set({margin:0,filename:FN,image:{type:'jpeg',quality:0.95},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}).from(c,'canvas').toPdf().get('pdf');
-  }).then(function(pdf){ pdf.link(link.x,link.y,link.w,link.h,{url:link.url}); pdfBlob=pdf.output('blob'); ready(); }).catch(function(e){ console.error(e); ready(); });
+  }).then(function(pdf){ pdf.link(link.x,link.y,link.w,link.h,{url:link.url}); pdfBlob=pdf.output('blob');
+    // מעלים מראש — כך שהלחיצה פותחת את וואטסאפ מיד (אחרת הדפדפן חוסם את החלון)
+    var up=window.opener&&window.opener.__offerUpload;
+    if(PHONE&&up){ btn.textContent='⏳ מעלה...'; return up(pdfBlob).then(function(u){ pdfUrl=u; }).catch(function(e){ console.warn('upload failed',e); }).then(ready); }
+    ready(); }).catch(function(e){ console.error(e); ready(); });
 }
 function download(){
   if(!pdfBlob){ window.print(); return; }
   var a=document.createElement('a'); a.href=URL.createObjectURL(pdfBlob); a.download=FN; document.body.appendChild(a); a.click(); a.remove();
+}
+function waText(){ return 'היי '+CLIENT+' 👋\\nמצורפת הצעת המחיר מפיצה זמני 🍕'+(pdfUrl?'\\n'+pdfUrl:'')+'\\n\\nמעוניינים להתקדם? יש כפתור בתחתית ההצעה 🙂'; }
+function sendClient(){
+  var hint=document.getElementById('hint');
+  if(!PHONE){ share(); return; }
+  window.open('https://wa.me/'+PHONE+'?text='+encodeURIComponent(waText()),'_blank');
+  if(pdfUrl){ hint.textContent='נפתחה השיחה עם '+CLIENT+' — הקישור להצעה כבר בהודעה'; return; }
+  // ההעלאה לא הצליחה — השיחה עם הלקוח נפתחת והקובץ יורד לצירוף ידני
+  download();
+  hint.textContent='נפתחה השיחה עם '+CLIENT+' — צרף אליה את הקובץ שירד';
 }
 function share(){
   var hint=document.getElementById('hint');
@@ -2902,6 +2918,13 @@ function share(){
 window.onload=function(){ var go=function(){ fit(); makePdf(); }; (document.fonts&&document.fonts.ready)?document.fonts.ready.then(go):go(); };
 <\/script>
 </body></html>`;
+  // v2.14.0: העלאת ה-PDF ל-Supabase Storage (באקט offers) — כדי לשלוח ללקוח קישור ישר לשיחה שלו בוואטסאפ
+  window.__offerUpload = async (blob) => {
+    const path = (qid||'x')+'/'+Date.now()+'.pdf';
+    const { error } = await sb.storage.from('offers').upload(path, blob, { contentType:'application/pdf', upsert:true });
+    if (error) throw error;
+    return sb.storage.from('offers').getPublicUrl(path).data.publicUrl;
+  };
   openPrintWindow(html, inPlace);
 }
 
