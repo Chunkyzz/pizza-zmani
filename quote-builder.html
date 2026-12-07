@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Pizza Zmani – בונה הצעת מחיר v2.16.0</title>
+<title>Pizza Zmani – בונה הצעת מחיר v2.16.1</title>
 <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;700;900&family=Heebo:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -387,7 +387,7 @@ body.edit-mode-active .unav-btn{bottom:84px !important;} /* v2.9.0: לא מכס�
     <button class="btn" style="background:#0369a1;color:white;" onclick="sendReservation()" title="שריון תאריך בלבד, בלי תפריט או מחיר — ללקוח שעדיין לא החליט מה הוא רוצה לאכול">📅 שלח לשריון</button>
     <button class="btn" style="background:#7c3aed;color:white;" onclick="openEventModal()">🎉 הפקת אירוע</button>
   </div>
-  <div class="version">v2.16.0 <span class="signout-link" onclick="doSignOut()">🔒 התנתק</span></div>
+  <div class="version">v2.16.1 <span class="signout-link" onclick="doSignOut()">🔒 התנתק</span></div>
 </div>
 
 <!-- SPLIT LAYOUT WRAPPER -->
@@ -2357,6 +2357,8 @@ async function generatePDF(workerMode, inPlace){
   const clientNotes = document.getElementById('cl-notes').value||'';
   const dietStr     = dietText(); // v2.12.0
   const briefStr    = ((dishSubOpts && dishSubOpts._brief) || '').trim().replace(/</g,'&lt;'); // v2.16.0
+  // v2.16.1: בריף ארוך עובר לעמוד נפרד — כדי שהתפריט בעמוד הראשון יישאר בפונט גדול
+  const briefLong   = briefStr.length > 220 || briefStr.split('\n').length > 5;
   const eventType   = getEventType()||'';
   const dateVal     = document.getElementById('cl-date').value;
   const timeVal     = document.getElementById('cl-time').value;
@@ -2477,6 +2479,11 @@ html,body{direction:rtl;font-family:'Heebo',Arial,sans-serif;background:white;}
 .diet{margin-top:calc(var(--s)*8px);background:#FFEBEE;border:2.5px solid #B71C1C;border-radius:8px;padding:calc(var(--s)*7px) calc(var(--s)*12px);font-size:calc(var(--s)*17px);font-weight:800;color:#B71C1C;}
 .brief{margin-top:calc(var(--s)*8px);background:#1B2A4A;color:#fff;border-radius:8px;padding:calc(var(--s)*7px) calc(var(--s)*12px);font-size:calc(var(--s)*14px);font-weight:600;white-space:pre-line;line-height:1.45;}
 .brief b{display:block;color:#E8C56A;font-size:calc(var(--s)*13px);margin-bottom:2px;}
+.brief-ref{margin-top:calc(var(--s)*8px);background:#1B2A4A;color:#E8C56A;border-radius:8px;padding:calc(var(--s)*6px) calc(var(--s)*12px);font-size:calc(var(--s)*15px);font-weight:800;}
+.wb{--b:1;margin-top:14px;break-before:page;page-break-before:always;}
+.wb .bh{background:#1B2A4A;color:#fff;border-radius:8px 8px 0 0;padding:10px 14px;display:flex;justify-content:space-between;align-items:baseline;}
+.wb .bh b{font-size:24px;font-weight:800;color:#E8C56A;}.wb .bh span{font-size:18px;font-weight:700;}
+.wb .bb{border:2px solid #1B2A4A;border-top:none;border-radius:0 0 8px 8px;padding:12px 16px;font-size:calc(var(--b)*17px);font-weight:600;line-height:1.6;white-space:pre-line;color:#1B2A4A;}
 .notes{margin-top:calc(var(--s)*8px);background:#FFF3CC;border:2px solid #C9A84C;border-radius:8px;padding:calc(var(--s)*7px) calc(var(--s)*12px);font-size:calc(var(--s)*14px);font-weight:600;color:#5a3d00;white-space:pre-line;}
 .cat{margin-top:calc(var(--s)*10px);}
 .cat-h{font-size:calc(var(--s)*17px);font-weight:800;color:#1B2A4A;border-bottom:2.5px solid #C9A84C;padding-bottom:2px;margin-bottom:calc(var(--s)*4px);display:flex;justify-content:space-between;align-items:baseline;}
@@ -2495,11 +2502,12 @@ html,body{direction:rtl;font-family:'Heebo',Arial,sans-serif;background:white;}
 <div class="hd"><div class="hd-top"><div class="client">${clientName}</div><div style="display:flex;gap:6px;align-items:center;">${eventType?`<div class="badge">${eventType}</div>`:''}<div class="balls">🍕 ${loadedDoughBalls!=null?loadedDoughBalls:Math.ceil((g.adults+g.kids)*0.8)} כדורים</div></div></div>
 <div class="facts"><span>📅 ${dateStr}</span><span>🕐 ${timeStr}</span>${clientAddr?`<a id="ad" href="https://waze.com/ul?q=${encodeURIComponent(clientAddr)}&navigate=yes" style="color:inherit;text-decoration:none">📍 ${clientAddr}</a>`:''}${clientPhone?`<a id="ph" dir="ltr" href="tel:${clientPhone.replace(/[^\d+]/g,'')}" style="color:inherit;text-decoration:none">📞 ${clientPhone}</a><a id="wa" href="https://wa.me/${clientPhone.replace(/\D/g,'').replace(/^0/,'972')}" style="background:#25D366;color:#fff;text-decoration:none;font-size:calc(var(--s)*12px);font-weight:700;padding:1px 9px;border-radius:20px;">💬 וואטסאפ</a>`:''}</div></div>
 <div class="guests"><span>סה"כ<b>${total}</b></span><span>מבוגרים<b>${g.adults}</b></span><span>ילדים<b>${g.kids}</b></span><span>פעוטות<b>${g.babies}</b></span></div>
-${briefStr?`<div class="brief"><b>📋 בריף לאירוע</b>${briefStr}</div>`:''}
+${briefStr&&!briefLong?`<div class="brief"><b>📋 בריף לאירוע</b>${briefStr}</div>`:''}${briefLong?`<div class="brief-ref">📋 בריף לאירוע — בעמוד הבא</div>`:''}
 ${dietStr?`<div class="diet">${dietStr}</div>`:''}
 ${clientNotes?`<div class="notes">📝 ${clientNotes}</div>`:''}
 ${wMenu}
 </div>
+${briefLong?`<div class="w wb" id="wb"><div class="bh"><b>📋 בריף לאירוע</b><span>${clientName}</span></div><div class="bb">${briefStr}</div></div>`:''}
 <script>
 // v2.9.8: דף העובד לא מדפיס לבד — בוחרים למעלה הדפסה או שליחה בוואטסאפ
 var FN=${JSON.stringify(filename)}, CLIENT=${JSON.stringify(clientName)}, DIET=${JSON.stringify(dietStr)}, BRIEF=${JSON.stringify(((dishSubOpts && dishSubOpts._brief) || '').trim())}, pdfBlob=null;
@@ -2519,14 +2527,16 @@ function fitAndPrint(){
   var w=document.getElementById('w'), limit=(297-16)*96/25.4-4, s=1.4;
   w.style.setProperty('--s',s);
   while(w.offsetHeight>limit && s>0.6){ s-=0.03; w.style.setProperty('--s',s); }
+  var wb=document.getElementById('wb'), b=1;
+  if(wb){ wb.style.setProperty('--b',b); while(wb.offsetHeight>limit && b>0.55){ b-=0.03; wb.style.setProperty('--b',b); } }
   makePdf();
 }
 // v2.9.7: שליחה לעובד — מכינים PDF מראש, ובלחיצה פותחים את חלון השיתוף (וואטסאפ) עם הקובץ מצורף
 // v2.9.7: הדפדפן עצמו מצייר את התפריט לתמונה (SVG foreignObject) — html2canvas שובר עברית/RTL —
 // ורק התמונה עוברת ל-html2pdf ליצירת ה-PDF
-function snapCanvas(){
+function snapCanvas(id){
   return new Promise(function(res,rej){
-    var w=document.getElementById('w'), W=w.offsetWidth, H=w.offsetHeight, css='';
+    var w=document.getElementById(id||'w'), W=w.offsetWidth, H=w.offsetHeight, css='';
     for(var i=0;i<document.styleSheets.length;i++){ try{ var rs=document.styleSheets[i].cssRules; for(var j=0;j<rs.length;j++) css+=rs[j].cssText+' '; }catch(e){} }
     css=css.replace(/&/g,'&amp;').replace(/</g,'&lt;');
     var body=new XMLSerializer().serializeToString(w);
@@ -2555,6 +2565,10 @@ function makePdf(){
     return html2pdf().set({margin:8,filename:FN,image:{type:'jpeg',quality:0.95},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}).from(c,'canvas').toPdf().get('pdf');
   }).then(function(pdf){
     links.forEach(function(l){ pdf.link(l.x-1,l.y-1,l.w+2,l.h+2,{url:l.url}); });
+    // v2.16.1: בריף ארוך — עמוד שני ב-PDF
+    if(document.getElementById('wb')) return snapCanvas('wb').then(function(c2){ pdf.addPage(); pdf.addImage(c2.toDataURL('image/jpeg',0.95),'JPEG',8,8,194,Math.min(281,194*c2.height/c2.width)); return pdf; });
+    return pdf;
+  }).then(function(pdf){
     pdfBlob=pdf.output('blob'); ready();
   }).catch(ready);
 }
