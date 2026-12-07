@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Pizza Zmani – בונה הצעת מחיר v2.14.4</title>
+<title>Pizza Zmani – בונה הצעת מחיר v2.15.0</title>
 <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;700;900&family=Heebo:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -387,7 +387,7 @@ body.edit-mode-active .unav-btn{bottom:84px !important;} /* v2.9.0: לא מכס�
     <button class="btn" style="background:#0369a1;color:white;" onclick="sendReservation()" title="שריון תאריך בלבד, בלי תפריט או מחיר — ללקוח שעדיין לא החליט מה הוא רוצה לאכול">📅 שלח לשריון</button>
     <button class="btn" style="background:#7c3aed;color:white;" onclick="openEventModal()">🎉 הפקת אירוע</button>
   </div>
-  <div class="version">v2.14.4 <span class="signout-link" onclick="doSignOut()">🔒 התנתק</span></div>
+  <div class="version">v2.15.0 <span class="signout-link" onclick="doSignOut()">🔒 התנתק</span></div>
 </div>
 
 <!-- SPLIT LAYOUT WRAPPER -->
@@ -1169,7 +1169,7 @@ function renderDishes() {
         '<div class="dish-price" onclick="event.stopPropagation()">' +
           (d.base_price?'<div class="dish-price-base'+(dishPriceOverrides[d.id]!==undefined?' overridden':'')+'" id="dpo-base-'+d.id+'">₪'+d.base_price+'</div>':'') +
           (d.addon_per_person||d.category==='פיצות'||d.category==='סלטים'?
-            '<div class="dish-price-addon'+(dishPriceOverrides[d.id]!==undefined?' overridden':'')+'" id="dpo-show-'+d.id+'">'+(d.addon_per_person?'+₪'+d.addon_per_person+'/אדם':(d.category==='פיצות'?'₪100/אדם':(d.category==='סלטים'?'₪20/אדם':'')))+'</div>':''
+            '<div class="dish-price-addon'+(dishPriceOverrides[d.id]!==undefined?' overridden':'')+'" id="dpo-show-'+d.id+'">'+(d.addon_per_person?'+₪'+d.addon_per_person+'/אדם':(isPizzaSide(d)?'ללא עלות':d.category==='פיצות'?'₪100/אדם':(d.category==='סלטים'?'₪20/אדם':'')))+'</div>':''
           ) +
           '<div id="dpo-area-'+d.id+'">'+dishPriceAreaHTML(d)+'</div>' +
         '</div>' +
@@ -1244,6 +1244,8 @@ function toggleOpt(cb,id,key) {
 
 // ── PER-DISH PRICE OVERRIDES ──
 let dishPriceOverrides = {}; // {dishId: pricePerPerson}
+// v2.15.0: מנות לוואי בקטגוריית פיצות (פוקאצ׳ות, ממרחים) — ללא עלות כברירת מחדל, "✏️ שנה מחיר" גובה עליהן לאדם
+const isPizzaSide = d => d.category === 'פיצות' && /פוקאצ|ממרח/.test(d.name);
 
 // מ-v2.7.7: עריכת מחיר למנה — כפתור גדול, שדה + "אישור" שנועל את המחיר.
 // כל אזור המחיר עוצר את הקליק (stopPropagation) כדי שלא יבטל בטעות את בחירת המנה.
@@ -1439,12 +1441,13 @@ function computeBaseRates(ids) {
   const sel = allDishes.filter(d => idSet.has(d.id));
 
   // פיצות: ₪100/אדם קבוע (אם נבחרה לפחות פיצה אחת) — משותף למבוגר ולילד
-  const hasPizzas = sel.some(d => d.category === 'פיצות' && d.name !== 'מאפייה מהטאבון');
+  const hasPizzas = sel.some(d => d.category === 'פיצות' && d.name !== 'מאפייה מהטאבון' && !isPizzaSide(d));
   const pizzaRate = hasPizzas ? (dishPriceOverrides['pizza'] !== undefined ? dishPriceOverrides['pizza'] : 100) : 0;
 
   let adultExtra = 0, kidExtra = 0, flatExtras = 0, flatExtraNames = [], serviceExtras = 0;
 
   sel.forEach(d => {
+    if (isPizzaSide(d)) { const r = dishPriceOverrides[d.id] !== undefined ? dishPriceOverrides[d.id] : (d.addon_per_person || 0); if (r) { adultExtra += r; if (d.kids_priced !== false) kidExtra += r; } return; }
     if (d.category === 'פיצות') return; // מחיר פיצות כבר חושב
     if (d.category === 'סלטים') return; // נחשב בנפרד למטה
     if (d.name === 'מאפייה מהטאבון') return; // נחשב בנפרד למטה
@@ -1780,7 +1783,8 @@ function renderInternalBreakdown(ft) {
   if (!billed || !sel.length) { box.innerHTML = '<div class="ib-empty">אין עדיין אורחים או מנות</div>'; return; }
 
   // פיצות
-  const pizzas = sel.filter(d => d.category === 'פיצות' && d.name !== 'מאפייה מהטאבון');
+  const pizzas = sel.filter(d => d.category === 'פיצות' && d.name !== 'מאפייה מהטאבון' && !isPizzaSide(d));
+  sel.filter(isPizzaSide).forEach(d => { const ov = dishPriceOverrides[d.id]; if (ov) row(esc(d.name), n(ov) + ' לאדם', MAN + ' <s>ללא עלות</s>'); });
   if (pizzas.length) {
     const ov = dishPriceOverrides['pizza'];
     row('פיצות (' + pizzas.length + ' סוגים)', n(ov !== undefined ? ov : 100) + ' לאדם', ov !== undefined ? MAN + ' <s>₪100</s>' : '');
