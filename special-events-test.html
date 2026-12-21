@@ -76,6 +76,7 @@ body{font-family:'Heebo',sans-serif;background:var(--cream);color:var(--text);mi
   #output{display:block!important;}
   .sheet{box-shadow:none;border-radius:0;padding:0;margin:0;page-break-after:always;}
   .sheet:last-child{page-break-after:auto;}
+  .sheet.flow{page-break-after:auto;break-after:auto;margin-bottom:14px;}  /* הכנות מראש + ציוד למנות באותו דף */
   .item{padding:4px 2px;font-size:10.5pt;}
   .cols .item{padding:2px 2px;font-size:10pt;gap:6px;}
   .cols .box{flex-basis:14px;height:14px;}
@@ -608,7 +609,7 @@ function generate(){
       item(`${g.warn?'<span class="warn">⚠️ </span>':''}${esc(g.n)}<span class="qty">${g.q}</span><span class="why">${g.why.map(esc).join(' · ')}</span>`));
     if (rows.length) gear += `<div class="sec"><h4>${byMode[mode]}</h4>${rows.join('')}</div>`;
   });
-  gear += `<div class="note-box">הכמויות הן נקודת פתיחה — מאשרים באריזה. הקיטים בדף הבא.</div>`;
+  gear += `<div class="note-box">הכמויות הן נקודת פתיחה — מאשרים באריזה.</div>`;
 
   // 3ב. ארגז קבוע — קבוצות לפי תנאי
   const allDishes = plan.meals.flatMap(m => m.dishes.map(d => d.id));
@@ -631,10 +632,10 @@ function generate(){
   if (notes.length) serve += `<div class="sec"><h4>תזכורות</h4>${notes.map(n => item(esc(n))).join('')}</div>`;
 
   const sheets = [
-    prep && ['prep','הכנות מראש',prep], ['pick','ליקוט מוצרים',pick], ['gear','ציוד למנות',gear],
+    prep && ['prep','הכנות מראש',prep], ['gear','ציוד למנות',gear], ['pick','ליקוט מוצרים',pick],
     ['kits','קיטים',crate], ['serve','הגשה ותזכורות',serve],
   ].filter(Boolean);
-  document.getElementById('sheets').innerHTML = sheets.map(([k,t,b]) => `<div class="sheet" data-sheet="${k}">${head(t)}${k==='serve' ? b : `<div class="cols">${b}</div>`}</div>`).join('');
+  document.getElementById('sheets').innerHTML = sheets.map(([k,t,b]) => `<div class="sheet${k==='prep'?' flow':''}" data-sheet="${k}">${head(t)}${k==='serve' ? b : `<div class="cols">${b}</div>`}</div>`).join('');
   renderPrintPick(sheets);
 
   document.getElementById('setup').style.display = 'none';
