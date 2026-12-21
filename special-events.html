@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Pizza Zmani – אירועים מיוחדים v1.1.0</title>
+<title>Pizza Zmani – אירועים מיוחדים v1.2.0</title>
 <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;700;900&family=Heebo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -61,6 +61,7 @@ body{font-family:'Heebo',sans-serif;background:var(--cream);color:var(--text);mi
 .note-box{background:#FFF4D6;border-right:4px solid var(--gold);padding:8px 12px;border-radius:6px;font-size:.88rem;margin-top:8px;}
 
 @media print{
+  .sheet.skip-print{display:none!important;}
   @page{size:A4;margin:12mm;}
   body{background:#fff;}
   .topbar,#setup,.no-print{display:none!important;}
@@ -80,7 +81,7 @@ body{font-family:'Heebo',sans-serif;background:var(--cream);color:var(--text);mi
   <div class="brand">⭐ אירועים מיוחדים</div>
   <div style="display:flex;gap:8px;align-items:center;">
     <a href="quotes-manager.html" class="btn btn-ghost" style="padding:6px 12px;font-size:.8rem;">← לניהול</a>
-    <span class="version">v1.1.0</span>
+    <span class="version">v1.2.0</span>
   </div>
 </div>
 
@@ -113,6 +114,10 @@ body{font-family:'Heebo',sans-serif;background:var(--cream);color:var(--text);mi
       <button class="btn btn-navy" onclick="window.print()">🖨️ הדפסה</button>
       <button class="btn btn-gold" onclick="sendToAmalfi()">🥦 שלח לאמלפי</button>
       <button class="btn btn-line" onclick="resetChecks()">↺ נקה סימונים</button>
+    </div>
+    <div class="card no-print" style="padding:12px 16px;">
+      <div style="font-size:.8rem;color:var(--muted);font-weight:600;margin-bottom:4px;">🖨️ מה להדפיס:</div>
+      <div id="printPick" style="display:flex;flex-wrap:wrap;gap:4px 14px;"></div>
     </div>
     <div id="sheets"></div>
   </div>
@@ -300,7 +305,6 @@ const DISHES = {
         ],
         gear:[
           {n:'ארגז קפה', q:1, mode:'shared'},
-          {n:'מיחם', q:1, mode:'shared'},
         ],
         checks:['לבדוק שלא חסר כלום בחומרי הגלם בארגז הקפה','לוודא שיש מספיק קפסולות'],
         serve:{vessel:'עמדת קפה', utensil:'—', base:'—'}
@@ -449,41 +453,36 @@ const FLAG_LABELS = {
 };
 
 // ═══════════════════════════════════════════════
-//  הארגז הקבוע (מה-Keep של גל). כל קבוצה נכנסת לפי תנאי.
-//  h = has(dish) על כל האירוע, f = flags
-//  טיוטה — גל יעדכן מה יש בכל ארגז פיזי ונסדר לפי ארגזים.
+//  קיטים (17.12) — מסמנים מנה → הקיט שלה נכנס לבד (ראו claude/equipment-checklist-amit-ano.md)
+//  h = has(dish) על כל האירוע, f = flags, all = כל המנות. sub = תכולה בקטן מתחת לשורה אחת.
 // ═══════════════════════════════════════════════
+const SALADS = ['caesar','greek','cherry'];
 const GENERAL = [
-  { g:'ניקיון', when:()=>true,
-    items:['כפפות חד״פ','שקיות זבל','ספריי מים','נייר ניגוב','סינרים','מגבות','מפות'] },
-  { g:'חשמל ועבודה', when:()=>true,
-    items:['חשמל','מפצל חשמל','בוצ׳רים','כפפות חום','סכין','קרש חיתוך','קולפן','מספריים'] },
-  { g:'תיבול', when:()=>true,
-    items:['מלח ומלח גס','שמן זית','מיץ לימון','עץ תבלינים רביעייה','מתבלים + כפיות'] },
-  { g:'חד פעמי', when:()=>true,
-    items:['צלחות','מזלג + סכין','מפיות','סכומון'] },
-  { g:'הגשה ועיצוב', when:()=>true,
-    items:['הגבהות להגשה','דקורציה','שרינק כחול לבן'] },
-  { g:'פיצה וטאבון', when:(h)=>h('pizza')||h('focaccia')||h('shak_red')||h('shak_green')||h('fish'),
-    items:['כלי עבודה לפיצה: כף סיבוב קטנה, כפות פיצה, שפכטל, מד חום, פותחן','מד חום לייזר לטאבון','כף מריחה','סלייסר','מנדולינה + כובע + סכינים'] },
-  { g:'פתיחת בצק', when:(h,f)=>h('pizza') && !f.heatOnly,
+  { g:'🧺 קיט בסיס', when:()=>true,
+    items:['נייר ניגוב','סינרים','מגבות','מפות','כפפות חום','ממרחים לקלצונה','מנדולינה + כובע + סכינים','ספריי מים','שקיות זבל','כפפות חד״פ','שרינק כחול','אבקת סוכר'] },
+  { g:'תמיד', when:()=>true,
+    items:['דקורציה','הגבהות','תנור','בוצ׳רים'] },
+  { g:'🔥 טאבונים', when:(h,f)=>f.gasTaboon,
+    items:['ווסת גז','צינורות גז'] },
+  { g:'🍕 קיט פיצה', when:(h)=>h('pizza'),
+    items:['מרדה','כף סיבוב','שפכטל','פותחן','4 כפות','קולפן','כף מריחה','סלייסר','סלייסר ללג','מספריים','סכין','קרש חיתוך'],
+    note:'הכמות בפועל משתנה — גל מחליט' },
+  { g:'🍕 פתיחת בצק', when:(h,f)=>h('pizza') && !f.heatOnly,
     items:['קמח פתיחה'] },
-  { g:'גרנישים לפיצה', when:(h)=>h('pizza'),
-    items:['בלסמי','כמהין','סילאן','רכז רימונים'] },
-  { g:'טאבון גז', when:(h,f)=>f.gasTaboon,
-    items:['צינורות גז','ווסת גז'] },
-  { g:'תנור', when:(h,f)=>!f.gasTaboon,
-    items:['תנורים'] },
-  { g:'פסטה בשטח', when:(h,f)=>h('pasta') && !f.heatOnly,
-    items:['סט פסטה','אינדוקציות','כפות אדומות','מצקות','סיר פסטה','מחבתות'] },
-  { g:'קלצונה מתוקה', when:(h)=>h('calzone'),
-    items:['אבקת סוכר','ממרחים לקלצונה','בוטנים'] },
-  { g:'עמדת קפה', when:(h)=>h('coffee'),
-    items:['מכונת קפה','ארגז עץ: תה, סוכר','מעמד מגירה עץ','כוסות שתייה חמה','כפיות חד״פ'] },
-  { g:'ילדים', when:(h,f)=>f.kids,
-    items:['תוספות ילדים'] },
-  { g:'❓ לא שובץ — גל יסדר', when:()=>true,
-    items:['4 כפות','סלייסר ללג','צימוקים','שקדים פרוסים'] },
+  { g:'🍕 גרנישים לפיצה', when:(h)=>h('pizza'),
+    items:['שמן זית','בלסמי','סילאן','רכז רימונים','כמהין','מלח ומלח גס'] },
+  { g:'🍝 קיט פסטה', when:(h,f)=>h('pasta') && !f.heatOnly,
+    items:[{n:'סט פסטה', sub:'אינדוקציות, כפות אדומות, מצקות, סיר פסטה, מחבתות, מפצל חשמל'}] },
+  { g:'🍽️ קיט חד פעמי', when:(h,f,all)=>all.some(d=>d!=='pizza'),
+    items:['צלחות','סכומון','סכין','מזלג','מפיות','עץ תבלינים רביעייה'] },
+  { g:'🍽️ חד פעמי — פיצה בלבד', when:(h,f,all)=>all.length>0 && all.every(d=>d==='pizza'),
+    items:['מפיות','תחתיות סלייס'] },
+  { g:'☕ קיט קפה', when:(h)=>h('coffee'),
+    items:['מיחם','מכונת קפה','ארגז עץ: תה + סוכר','מעמד מגירה עץ','כוסות שתייה חמה','כפיות חד״פ'] },
+  { g:'🥗 סלטים', when:(h)=>SALADS.some(h),
+    items:['מיץ לימון',{n:'צימוקים / שקד פרוס / בוטנים', sub:'לפי הסלטים שסומנו — שיוך מדויק בהמשך'}] },
+  { g:'🧒 ילדים', when:(h,f)=>f.kids,
+    items:['זיתים ירוקים','תירס'] },
 ];
 
 let state = null;   // {tplKey, guests:{mealId:n}, on:{'mealId:dish':bool}, flags}
@@ -597,16 +596,17 @@ function generate(){
       item(`${g.warn?'<span class="warn">⚠️ </span>':''}${esc(g.n)}<span class="qty">${g.q}</span><span class="why">${g.why.map(esc).join(' · ')}</span>`));
     if (rows.length) gear += `<div class="sec"><h4>${byMode[mode]}</h4>${rows.join('')}</div>`;
   });
-  gear += `<div class="note-box">הכמויות הן נקודת פתיחה — מאשרים באריזה. הארגז הקבוע בדף הבא.</div>`;
+  gear += `<div class="note-box">הכמויות הן נקודת פתיחה — מאשרים באריזה. הקיטים בדף הבא.</div>`;
 
   // 3ב. ארגז קבוע — קבוצות לפי תנאי
   const allDishes = plan.meals.flatMap(m => m.dishes.map(d => d.id));
   const hAll = d => allDishes.includes(d);
   let crate = '';
-  GENERAL.filter(c => c.when(hAll, state.flags)).forEach(c => {
-    crate += `<div class="sec"><h4>${esc(c.g)}</h4>${c.items.map(i => item(esc(i))).join('')}</div>`;
+  const kitOn = c => c.when(hAll, state.flags, allDishes);
+  GENERAL.filter(kitOn).forEach(c => {
+    crate += `<div class="sec"><h4>${esc(c.g)}</h4>${c.items.map(i => typeof i==='string' ? item(esc(i)) : item(`${esc(i.n)}<span class="why">${esc(i.sub)}</span>`)).join('')}${c.note?`<div class="why" style="padding:2px 4px;">${esc(c.note)}</div>`:''}</div>`;
   });
-  const skipped = GENERAL.filter(c => !c.when(hAll, state.flags)).map(c => c.g);
+  const skipped = GENERAL.filter(c => !kitOn(c)).map(c => c.g);
   if (skipped.length) crate += `<div class="note-box">לא נכנס הפעם (לפי המנות והסימונים): ${skipped.map(esc).join(' · ')}</div>`;
 
   // 4. הגשה ותזכורות
@@ -618,17 +618,33 @@ function generate(){
   const notes = [...new Set([...plan.meals.flatMap(m => m.dishes.flatMap(d => d.notes||[])), ...(plan.t.eventNotes||[])])];
   if (notes.length) serve += `<div class="sec"><h4>תזכורות</h4>${notes.map(n => item(esc(n))).join('')}</div>`;
 
-  document.getElementById('sheets').innerHTML =
-    (prep ? `<div class="sheet">${head('הכנות מראש')}${prep}</div>` : '') +
-    `<div class="sheet">${head('ליקוט מוצרים')}${pick}</div>` +
-    `<div class="sheet">${head('ציוד למנות')}${gear}</div>` +
-    `<div class="sheet">${head('ארגז קבוע')}${crate}</div>` +
-    `<div class="sheet">${head('הגשה ותזכורות')}${serve}</div>`;
+  const sheets = [
+    prep && ['prep','הכנות מראש',prep], ['pick','ליקוט מוצרים',pick], ['gear','ציוד למנות',gear],
+    ['kits','קיטים',crate], ['serve','הגשה ותזכורות',serve],
+  ].filter(Boolean);
+  document.getElementById('sheets').innerHTML = sheets.map(([k,t,b]) => `<div class="sheet" data-sheet="${k}">${head(t)}${b}</div>`).join('');
+  renderPrintPick(sheets);
 
   document.getElementById('setup').style.display = 'none';
   document.getElementById('output').style.display = 'block';
   restoreChecks();
   window.scrollTo(0,0);
+}
+
+// בחירת דפים להדפסה — נזכר במכשיר
+function renderPrintPick(sheets){
+  let off = [];
+  try { off = JSON.parse(localStorage.getItem('se-print-off')||'[]'); } catch(e){}
+  document.getElementById('printPick').innerHTML = sheets.map(([k,t]) =>
+    `<label class="flag" style="margin:2px 0;"><input type="checkbox" ${off.includes(k)?'':'checked'} onchange="setPrint('${k}',this.checked)"> ${t}</label>`).join('');
+  sheets.forEach(([k]) => document.querySelector(`.sheet[data-sheet="${k}"]`).classList.toggle('skip-print', off.includes(k)));
+}
+function setPrint(k, on){
+  let off = [];
+  try { off = JSON.parse(localStorage.getItem('se-print-off')||'[]'); } catch(e){}
+  off = off.filter(x => x!==k); if (!on) off.push(k);
+  try { localStorage.setItem('se-print-off', JSON.stringify(off)); } catch(e){}
+  document.querySelector(`.sheet[data-sheet="${k}"]`).classList.toggle('skip-print', !on);
 }
 
 function backToSetup(){
