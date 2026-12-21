@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pizza Zmani – אירועים מיוחדים v1.3.0-test</title>
+<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;700;900&family=Heebo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--navy:#1B2A4A;--navy2:#243660;--gold:#C9A84C;--gold2:#E8C56A;--cream:#FAF6EE;--text:#222;--muted:#777;--line:#e5dccb;--warn:#C0392B;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Heebo',sans-serif;background:var(--cream);color:var(--text);min-height:100vh;}
+.topbar{background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 20px;height:58px;position:sticky;top:0;z-index:50;}
+.brand{font-family:'Frank Ruhl Libre',serif;font-size:1.15rem;color:var(--gold);}
+.version{font-size:.72rem;color:rgba(255,255,255,.5);}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border-radius:8px;border:none;font-family:'Heebo',sans-serif;font-size:.88rem;font-weight:700;cursor:pointer;text-decoration:none;}
+.btn-gold{background:var(--gold);color:var(--navy);}
+.btn-navy{background:var(--navy);color:#fff;}
+.btn-ghost{background:transparent;border:1.5px solid rgba(255,255,255,.35);color:#fff;}
+.btn-line{background:#fff;border:1.5px solid var(--navy);color:var(--navy);}
+.main{max-width:900px;margin:0 auto;padding:20px 16px 60px;}
+.card{background:#fff;border-radius:14px;padding:18px;margin-bottom:16px;box-shadow:0 2px 10px rgba(27,42,74,.06);}
+.card h2{font-family:'Frank Ruhl Libre',serif;color:var(--navy);font-size:1.15rem;margin-bottom:12px;}
+.row{display:flex;gap:12px;flex-wrap:wrap;}
+.fg{display:flex;flex-direction:column;gap:4px;flex:1;min-width:130px;}
+.fg label{font-size:.78rem;color:var(--muted);font-weight:600;}
+.fg input,.fg select{padding:9px 10px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit;font-size:.95rem;}
+.meal-block{margin-top:10px;}
+.meal-block h3{font-size:.95rem;color:var(--navy);margin:10px 0 6px;}
+.dish-toggle{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;margin:3px;border-radius:20px;border:1.5px solid var(--line);font-size:.85rem;cursor:pointer;user-select:none;background:#fff;}
+.dish-toggle.on{background:#FFF4D6;border-color:var(--gold);font-weight:600;}
+.dish-toggle small{color:var(--muted);font-weight:400;}
+.flag{display:flex;align-items:center;gap:8px;font-size:.9rem;margin:6px 0;cursor:pointer;}
+.flag input{width:18px;height:18px;}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 20px;border-radius:10px;font-size:.9rem;opacity:0;transition:.3s;pointer-events:none;z-index:99;}
+.toast.show{opacity:1;}.toast.error{background:var(--warn);}
+
+/* ── הדפים המופקים ── */
+#output{display:none;}
+.sheet{background:#fff;border-radius:14px;padding:22px 22px 26px;margin-bottom:18px;box-shadow:0 2px 10px rgba(27,42,74,.06);}
+.sheet-head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid var(--navy);padding-bottom:8px;margin-bottom:12px;}
+.sheet-head h2{font-family:'Frank Ruhl Libre',serif;font-size:1.35rem;color:var(--navy);}
+.sheet-head .meta{font-size:.8rem;color:var(--muted);text-align:left;}
+.sec{margin-top:12px;}
+.sec h4{background:var(--navy);color:#fff;font-size:.82rem;padding:4px 10px;border-radius:5px;margin-bottom:4px;display:flex;justify-content:space-between;}
+.sec h4 span{color:var(--gold2);font-weight:400;}
+.item{display:flex;align-items:flex-start;gap:9px;padding:6px 4px;border-bottom:1px solid #f0ebe0;font-size:.92rem;cursor:pointer;break-inside:avoid;}
+.item:last-child{border-bottom:none;}
+.box{flex:0 0 18px;height:18px;border:2px solid var(--navy);border-radius:4px;margin-top:2px;display:flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:900;color:#fff;}
+.item.done .box{background:var(--navy);}
+.item.done .txt{text-decoration:line-through;color:#aaa;}
+.txt{flex:1;}
+.qty{font-weight:800;color:var(--navy);background:#F6EBCB;border-radius:5px;padding:0 6px;margin-left:6px;white-space:nowrap;}
+.why{display:block;font-size:.74rem;color:var(--muted);}
+.warn{color:var(--warn);font-weight:700;}
+.cap{font-size:.74rem;color:var(--warn);font-weight:600;}
+.station td,.station th{border:1px solid var(--line);padding:5px 7px;font-size:.84rem;text-align:right;vertical-align:top;}
+.station{width:100%;border-collapse:collapse;margin-top:4px;}
+.station th{background:#F6EBCB;color:var(--navy);}
+/* v1.3.0: שתי עמודות — כל מקצוע/מנה נשארים שלמים */
+.cols{column-count:2;column-gap:22px;}
+.cols .sec{break-inside:auto;}
+.cols .sec.keep,.grp{break-inside:avoid;page-break-inside:avoid;}
+.sec h4{break-after:avoid;page-break-after:avoid;}
+.cols .note-box{column-span:all;}
+@media(max-width:600px){.cols{column-count:1;}}
+.note-box{background:#FFF4D6;border-right:4px solid var(--gold);padding:8px 12px;border-radius:6px;font-size:.88rem;margin-top:8px;}
+
+@media print{
+  .sheet.skip-print{display:none!important;}
+  @page{size:A4;margin:12mm;}
+  body{background:#fff;}
+  .topbar,#setup,.no-print{display:none!important;}
+  .main{padding:0;max-width:none;}
+  #output{display:block!important;}
+  .sheet{box-shadow:none;border-radius:0;padding:0;margin:0;page-break-after:always;}
+  .sheet:last-child{page-break-after:auto;}
+  .item{padding:4px 2px;font-size:10.5pt;}
+  .cols .item{padding:2px 2px;font-size:10pt;gap:6px;}
+  .cols .box{flex-basis:14px;height:14px;}
+  .cols .why{font-size:7.5pt;}
+  .cols .sec{margin-top:7px;}
+  .sheet-head{margin-bottom:6px;}
+  .sec h4{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  .qty,.note-box,.station th,.item.done .box{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">⭐ אירועים מיוחדים</div>
+  <div style="display:flex;gap:8px;align-items:center;">
+    <a href="quotes-manager.html" class="btn btn-ghost" style="padding:6px 12px;font-size:.8rem;">← לניהול</a>
+    <span class="version">v1.3.0-test</span>
+  </div>
+</div>
+
+<div class="main">
+
+  <div id="setup">
+    <div class="card">
+      <h2>פרטי האירוע</h2>
+      <div class="row">
+        <div class="fg"><label>תבנית</label><select id="tpl" onchange="loadTemplate()"></select></div>
+        <div class="fg"><label>תאריך</label><input type="date" id="date"></div>
+      </div>
+      <div class="row" id="guestsRow" style="margin-top:10px;"></div>
+      <div id="flags" style="margin-top:10px;"></div>
+    </div>
+
+    <div class="card">
+      <h2>מנות שיוצאות הפעם</h2>
+      <div id="dishPicker"></div>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-gold" onclick="generate()">📋 הפק צ'קליסט</button>
+    </div>
+  </div>
+
+  <div id="output">
+    <div class="actions no-print" style="margin-bottom:14px;">
+      <button class="btn btn-line" onclick="backToSetup()">✏️ חזרה לעריכה</button>
+      <button class="btn btn-navy" onclick="window.print()">🖨️ הדפסה</button>
+      <button class="btn btn-gold" onclick="sendToAmalfi()">🥦 שלח לאמלפי</button>
+      <button class="btn btn-line" onclick="resetChecks()">↺ נקה סימונים</button>
+    </div>
+    <div class="card no-print" style="padding:12px 16px;">
+      <div style="font-size:.8rem;color:var(--muted);font-weight:600;margin-bottom:4px;">🖨️ מה להדפיס:</div>
+      <div id="printPick" style="display:flex;flex-wrap:wrap;gap:4px 14px;"></div>
+    </div>
+    <div id="sheets"></div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════
+//  אמלפי — טבלאות הירקות עדיין בפרויקט הישן (qgmy), כמו ב-quotes-manager
+// ═══════════════════════════════════════════════
+const sbA = supabase.createClient('https://qgmyaxxzebwcatetbngs.supabase.co','sb_publishable_EbgbcQ-w0HyPK3IsBt3vDQ_BuCFoirq',{auth:{persistSession:false,autoRefreshToken:false,storageKey:'sb-amalfi-legacy'}});
+
+// ═══════════════════════════════════════════════
+//  כללי ציוד (ראו claude/equipment-checklist-amit-ano.md)
+//  mode: 'shared'  — כלי עבודה משותף: נספר פעם אחת, המקסימום שמנה אחת צריכה (קערות לביצים, מצקת)
+//        'station' — עומד בעמדה: סכום בתוך ארוחה, מקסימום בין ארוחות (רשת, קערת סלט, מלקחיים)
+//        'use'     — מתכלה: סכום של הכל (תבניות אלומיניום, נייר כסף, פרגמנט)
+//  ציוד מהארגז הקבוע (תיבול, כפפות, תרמובוקס, קרש+סכין, בוצ'רים) לא נרשם על מנה.
+// ═══════════════════════════════════════════════
+const BASE = 50;                       // הכמויות במנות כתובות ל-50 איש
+const up = (x) => Math.ceil(x - 1e-9);
+const sc = (ctx, n) => up(n * ctx.g / BASE);   // כמות שגדלה עם מספר האורחים של הארוחה
+const half = (trays) => { const w = Math.floor(trays/2); return trays % 2 ? (w ? w + '½' : '½') : String(w); };  // ½ פחית למגש
+
+const DISHES = {
+  shak_red: {
+    name:'שקשוקה אדומה',
+    calc(ctx){
+      const t = shakTrays(ctx);
+      return {
+        pick:[
+          {n:'ביצים', q:'~'+(t*27), why:'24–30 למגש, נמדד בשטח'},
+          {n:'רוטב שקשוקה', q:half(t)+' פחית', cap:'½ פחית למגש — לא לפתוח יותר'},
+        ],
+        gear:[
+          {n:'מצקת לרוטב', q:1, mode:'shared'},
+          {n:'קערה קטנה', q:2, mode:'shared', why:'שבירת ביצים'},
+          {n:'נייר כסף', q:1, mode:'shared', warn:true},
+          {n:'תבנית אלומיניום מלבנית', q:t, mode:'use'},
+          {n:'כף הגשה', q:1, mode:'station'},
+          {n:'רשת צינון מלבנית', q:1, mode:'station', why:'שלא ישרוף את השולחן'},
+        ],
+        serve:{vessel:'תבנית אלומיניום מלבנית', utensil:'כף הגשה', base:'רשת צינון מלבנית'}
+      };
+    }
+  },
+  shak_green: {
+    name:'שקשוקה ירוקה',
+    calc(ctx){
+      const t = shakTrays(ctx);
+      return {
+        pick:[
+          {n:'ביצים', q:'~'+(t*27), why:'24–30 למגש, נמדד בשטח'},
+          {n:'רוטב שקשוקה ירוקה (קופסת 2 ל׳)', q:up(ctx.g/50), why:'קופסה עד ~50 איש — בערך, לפי סוג האירוע'},
+        ],
+        gear:[
+          {n:'מצקת לרוטב', q:1, mode:'shared'},
+          {n:'קערה קטנה', q:2, mode:'shared', why:'שבירת ביצים'},
+          {n:'נייר כסף', q:1, mode:'shared', warn:true},
+          {n:'תבנית אלומיניום מלבנית', q:t, mode:'use'},
+          {n:'כף הגשה', q:1, mode:'station'},
+          {n:'רשת צינון מלבנית', q:1, mode:'station', why:'שלא ישרוף את השולחן'},
+        ],
+        serve:{vessel:'תבנית אלומיניום מלבנית', utensil:'כף הגשה', base:'רשת צינון מלבנית'}
+      };
+    }
+  },
+  focaccia: {
+    name:'פוקאצות לשקשוקה',
+    calc(ctx){
+      const bake = ctx.has('pizza') && !ctx.flags.heatOnly;
+      return {
+        pick: bake ? [] : [{n:'פוקאצה / לחם מוכן לשקשוקה', q:'', why:'מגיע מוכן — חימום בלבד'}],
+        notes: bake ? ['יש שקשוקה — להוסיף כדורי בצק לפוקאצות'] : [],
+        gear:[
+          {n:'כלי לפוקאצות (סל לחמים / קופסת עץ / כלי הגשה)', q:1, mode:'station'},
+          {n:'מלקחיים', q:1, mode:'station'},
+        ],
+        serve:{vessel:'כלי לפוקאצות', utensil:'מלקחיים', base:'—'}
+      };
+    }
+  },
+  pizza: {
+    name:'פיצה',
+    calc(ctx){
+      const table = ctx.flags.tableService;
+      return {
+        pick:[{n: ctx.flags.heatOnly ? 'פיצות מוכנות לחימום' : 'כדורי בצק + תוספות', q:'', why:'פירוט פיצות — בהמשך'}],
+        gear: table ? [{n:'מגש נירוסטה עגול', q:1, mode:'station', why:'הגשה לשולחן'}] : [],
+        serve:{vessel: table ? 'מגש נירוסטה עגול' : 'בוצ׳ר', utensil:'—', base:'—'}
+      };
+    }
+  },
+  caesar: {
+    name:'סלט קיסר',
+    calc(ctx){
+      return {
+        prep:[{n:'לשטוף חסה לקיסר', warn:true}],
+        pick:[
+          {n:'חסה', q:''},
+          {n:'רוטב קיסר (בסקוויזר)', q:''},
+          {n:'פרמזן', q:'', why:'בנפרד — מוסיפים בהגשה'},
+          {n:'קרוטונים', q:'', why:'בנפרד — מוסיפים בהגשה'},
+        ],
+        gear:[
+          {n:'קערת הגשה לסלט', q:1, mode:'station'},
+          {n:'מלקחיים', q:1, mode:'station'},
+        ],
+        serve:{vessel:'קערת הגשה לסלט', utensil:'מלקחיים', base:'—'},
+        amalfi:1
+      };
+    }
+  },
+  greek: {
+    name:'סלט שוק של המלך',
+    calc(ctx){
+      return {
+        pick:[
+          {n:'עגבניות, מלפפונים, בצל סגול, פלפל', q:'', why:'ירקות — דרך אמלפי'},
+          {n:'זיתי קלמטה', q:''},
+          {n:'פטה', q:''},
+          {n:'רוטב יווני: שמן זית, לימון, אורגנו', q:''},
+        ],
+        gear:[
+          {n:'קערת הגשה לסלט', q:1, mode:'station'},
+          {n:'מלקחיים', q:1, mode:'station'},
+        ],
+        serve:{vessel:'קערת הגשה לסלט', utensil:'מלקחיים', base:'—'},
+        amalfi:8
+      };
+    }
+  },
+  sandwiches: {
+    name:'כריכים (טונה / ביצים / אבוקדו)',
+    calc(ctx){
+      const notes = ctx.has('caesar') ? ['כריך ביצים — עם רוטב הקיסר'] : [];
+      return {
+        prep:[{n:'סלט ביצים'},{n:'סלט טונה'},{n:'ממרח אבוקדו'}],
+        pick:[
+          {n:'לחמים לכריכים (3 סוגים)', q:''},
+          {n:'חסה לליק', q:sc(ctx,2)+' חב׳', veg:true},
+          {n:'מלפפונים', q:sc(ctx,4), veg:true},
+          {n:'פלפלים (2 צבעים)', q:sc(ctx,4), veg:true},
+          {n:'איולי פלפלים (לטונה)', q:''},
+        ],
+        notes,
+        gear:[
+          {n:'נייר פרגמנט מעוצב', q:1, mode:'use'},
+          {n:'כף מריחה', q:3, mode:'shared'},
+        ],
+        serve:{vessel:'בוצ׳ר', utensil:'—', base:'—'}
+      };
+    }
+  },
+  calzone: {
+    name:'קלצונה מתוקה',
+    calc(ctx){
+      return {
+        pick:[{n:'קלצונה — בייגלה מלוח', q:''},{n:'קלצונה — אגוזי לוז', q:''}],
+        gear:[{n:'מלקחיים', q:1, mode:'station'}],
+        serve:{vessel:'בוצ׳ר', utensil:'מלקחיים', base:'—'}
+      };
+    }
+  },
+  fruit: {
+    name:'מגש פירות',
+    calc(ctx){
+      return {
+        pick:[{n:'פירות עונה', q:''}],
+        gear:[{n:'מגש אלומיניום מלבני (חלופה: עגול שחור נמוך)', q:1, mode:'use'}],
+        serve:{vessel:'מגש אלומיניום מלבני', utensil:'—', base:'—'},
+        amalfi:18
+      };
+    }
+  },
+  coffee: {
+    name:'עמדת קפה (כל היום)',
+    calc(ctx){
+      return {
+        pick:[
+          {n:'חלב', q:sc(ctx,4)},
+          {n:'חלב סויה', q:1},
+        ],
+        gear:[
+          {n:'ארגז קפה', q:1, mode:'shared'},
+        ],
+        checks:['לבדוק שלא חסר כלום בחומרי הגלם בארגז הקפה','לוודא שיש מספיק קפסולות'],
+        serve:{vessel:'עמדת קפה', utensil:'—', base:'—'}
+      };
+    }
+  },
+  fish: {
+    name:'דג בתנור',
+    calc(ctx){
+      return {
+        pick:[
+          {n:'דג אמנון — פילה', q:sc(ctx,60)+' יח׳'},
+          {n:'בצל', q:sc(ctx,4), veg:true},
+          {n:'לימון', q:sc(ctx,8), veg:true},
+          {n:'תבליני דג', q:''},
+        ],
+        gear:[
+          {n:'נייר אפייה', q:1, mode:'shared'},
+          {n:'תבנית אלומיניום לדג', q:1, mode:'use'},
+          {n:'מלקחיים', q:1, mode:'station'},
+          {n:'רשת ברזל', q:1, mode:'station', why:'מתחת לתבנית, על בוצ׳ר'},
+        ],
+        serve:{vessel:'תבנית אלומיניום לדג', utensil:'מלקחיים', base:'רשת ברזל על בוצ׳ר'}
+      };
+    }
+  },
+  tofu: {
+    name:'שיפודי טופו וירקות', optional:'רק כשיש טבעונים / צמחונים',
+    calc(ctx){
+      return {
+        pick:[{n:'טופו', q:'1 קופסה'},{n:'רוטב קארי', q:''}],
+        notes:['ירקות לשיפודים (בצל, פלפל) — לוקחים ~עשירית מהמלאי של האירוע'],
+        gear:[
+          {n:'שיפודי יקיטורי', q:1, mode:'use'},
+          {n:'מגש עגול נמוך בינוני', q:1, mode:'station', why:'נכנס איתו לתנור'},
+          {n:'מלקחיים', q:1, mode:'station'},
+        ],
+        serve:{vessel:'מגש עגול נמוך בינוני', utensil:'מלקחיים', base:'—'}
+      };
+    }
+  },
+  rice: {
+    name:'אורז פיצוחים',
+    calc(ctx){
+      return {
+        prep:[{n:'בישול אורז (במטבח)'},{n:'תערובת פיצוחים'}],
+        pick:[{n:'אורז בסמטי', q:sc(ctx,2)+' ק״ג'}],
+        gear:[
+          {n:'גסטרונום 1/2 (עומק 10/15)', q:1, mode:'use'},
+          {n:'תרמופורט', q:1, mode:'shared'},
+          {n:'קערה שחורה עמוקה', q:1, mode:'station'},
+          {n:'כף הגשה', q:1, mode:'station'},
+        ],
+        serve:{vessel:'קערה שחורה עמוקה', utensil:'כף', base:'—'}
+      };
+    }
+  },
+  pasta: {
+    name:'פסטה פנה עגבניות',
+    calc(ctx){
+      return {
+        prep:[{n:'פסטה פנה מוכנה מראש'}],
+        pick:[{n:'פנה מבושלת', q:''},{n:'רוטב עגבניות לפסטה', q:''},{n:'גבינה', q:''},{n:'פרמזן', q:''}],
+        gear:[
+          {n:'תבנית אלומיניום עגולה', q:1, mode:'use'},
+          {n:'ספריי שמן לתבנית', q:1, mode:'shared'},
+          {n:'כף הגשה', q:1, mode:'station'},
+        ],
+        serve:{vessel:'תבנית אלומיניום עגולה', utensil:'כף', base:'—'}
+      };
+    }
+  },
+  greens: {
+    name:'ירוקים מוקפצים',
+    calc(ctx){
+      return {
+        prep:[{n:'הקפצת ירוקים (בגסטרונום)'}],
+        pick:[{n:'קישוא, אפונה, שעועית ירוקה, ברוקולי, בצל, שום', q:''}],
+        gear:[
+          {n:'גסטרונום 1/2 (עומק 10/15)', q:1, mode:'use'},
+          {n:'קערה שחורה עמוקה', q:1, mode:'station'},
+          {n:'כף הגשה', q:1, mode:'station'},
+        ],
+        serve:{vessel:'קערה שחורה עמוקה', utensil:'כף', base:'—'}
+      };
+    }
+  },
+  antipasti: {
+    name:'אנטיפסטי',
+    calc(ctx){
+      return {
+        prep:[{n:'אנטיפסטי (כמו בתפריט הקבוע)'}],
+        pick:[],
+        gear:[
+          {n:'תבנית אלומיניום מלבנית', q:1, mode:'use'},
+          {n:'מלקחיים', q:1, mode:'station'},
+        ],
+        serve:{vessel:'תבנית אלומיניום מלבנית', utensil:'מלקחיים', base:'—'},
+        amalfi:12
+      };
+    }
+  },
+  cherry: {
+    name:'סלט שרי',
+    calc(ctx){
+      return {
+        pick:[{n:'עגבניות שרי', q:'', veg:true},{n:'פסטו', q:'', why:'אותו פסטו של הפיצה — להביא עוד'}],
+        gear:[
+          {n:'קערת הגשה לסלט', q:1, mode:'station'},
+          {n:'כף / מלקחיים', q:1, mode:'station'},
+        ],
+        serve:{vessel:'קערת הגשה לסלט', utensil:'כף / מלקחיים', base:'—'}
+      };
+    }
+  },
+};
+
+// מספר מגשי שקשוקה לכל סוג: ~ביצה לאדם + אקסטרה, 27 ביצים למגש, מתחלק בין האדומה לירוקה
+function shakTrays(ctx){
+  const n = (ctx.has('shak_red')?1:0) + (ctx.has('shak_green')?1:0) || 1;
+  return Math.max(1, Math.round(ctx.g * 1.1 / 27 / n));
+}
+
+// ═══════════════════════════════════════════════
+//  תבניות אירוע
+// ═══════════════════════════════════════════════
+const TEMPLATES = {
+  amit_ano: {
+    name:'עמית אנו',
+    flags:{ heatOnly:true, tableService:false, gasTaboon:true, kids:false },
+    meals:[
+      { id:'morning', name:'בוקר', guests:50,
+        dishes:['shak_red','shak_green','focaccia','pizza','greek','caesar','sandwiches','calzone','fruit','coffee'] },
+      { id:'lunch', name:'צהריים', guests:50,
+        dishes:['fish','tofu','rice','pasta','greens','antipasti','cherry','caesar','calzone','fruit'] },
+    ],
+    eventNotes:['מגביהים, שומרי חום ותחתיות לכלים'],
+  },
+};
+
+const FLAG_LABELS = {
+  heatOnly:'חימום בלבד — בלי פתיחת בצק',
+  tableService:'הגשה לשולחן (פיצה על מגש נירוסטה)',
+  gasTaboon:'טאבון גז',
+  kids:'יש ילדים',
+};
+
+// ═══════════════════════════════════════════════
+//  קיטים (17.12) — מסמנים מנה → הקיט שלה נכנס לבד (ראו claude/equipment-checklist-amit-ano.md)
+//  h = has(dish) על כל האירוע, f = flags, all = כל המנות. sub = תכולה בקטן מתחת לשורה אחת.
+// ═══════════════════════════════════════════════
+const SALADS = ['caesar','greek','cherry'];
+const GENERAL = [
+  { g:'🧺 קיט בסיס', when:()=>true,
+    items:['נייר ניגוב','סינרים','מגבות','מפות','כפפות חום','ממרחים לקלצונה','מנדולינה + כובע + סכינים','ספריי מים','שקיות זבל','כפפות חד״פ','שרינק כחול','אבקת סוכר'] },
+  { g:'תמיד', when:()=>true,
+    items:['דקורציה','הגבהות','תנור','בוצ׳רים'] },
+  { g:'🔥 טאבונים', when:(h,f)=>f.gasTaboon,
+    items:['ווסת גז','צינורות גז'] },
+  { g:'🍕 קיט פיצה', when:(h)=>h('pizza'),
+    items:['מרדה','כף סיבוב','שפכטל','פותחן','4 כפות','קולפן','כף מריחה','סלייסר','סלייסר ללג','מספריים','סכין','קרש חיתוך'],
+    note:'הכמות בפועל משתנה — גל מחליט' },
+  { g:'🍕 פתיחת בצק', when:(h,f)=>h('pizza') && !f.heatOnly,
+    items:['קמח פתיחה'] },
+  { g:'🍕 גרנישים לפיצה', when:(h)=>h('pizza'),
+    items:['שמן זית','בלסמי','סילאן','רכז רימונים','כמהין','מלח ומלח גס'] },
+  { g:'🍝 קיט פסטה', when:(h,f)=>h('pasta') && !f.heatOnly,
+    items:[{n:'סט פסטה', sub:'אינדוקציות, כפות אדומות, מצקות, סיר פסטה, מחבתות, מפצל חשמל'}] },
+  { g:'🍽️ קיט חד פעמי', when:(h,f,all)=>all.some(d=>d!=='pizza'),
+    items:['צלחות','סכומון','סכין','מזלג','מפיות','עץ תבלינים רביעייה'] },
+  { g:'🍽️ חד פעמי — פיצה בלבד', when:(h,f,all)=>all.length>0 && all.every(d=>d==='pizza'),
+    items:['מפיות','תחתיות סלייס'] },
+  { g:'☕ קיט קפה', when:(h)=>h('coffee'),
+    items:['מיחם','מכונת קפה','ארגז עץ: תה + סוכר','מעמד מגירה עץ','כוסות שתייה חמה','כפיות חד״פ'] },
+  { g:'🥗 סלטים', when:(h)=>SALADS.some(h),
+    items:['מיץ לימון',{n:'צימוקים / שקד פרוס / בוטנים', sub:'לפי הסלטים שסומנו — שיוך מדויק בהמשך'}] },
+  { g:'🧒 ילדים', when:(h,f)=>f.kids,
+    items:['זיתים ירוקים','תירס'] },
+];
+
+let state = null;   // {tplKey, guests:{mealId:n}, on:{'mealId:dish':bool}, flags}
+
+function init(){
+  const sel = document.getElementById('tpl');
+  sel.innerHTML = Object.entries(TEMPLATES).map(([k,t]) => `<option value="${k}">${t.name}</option>`).join('');
+  document.getElementById('date').value = new Date().toISOString().slice(0,10);
+  loadTemplate();
+}
+
+function loadTemplate(){
+  const key = document.getElementById('tpl').value;
+  const t = TEMPLATES[key];
+  state = { tplKey:key, guests:{}, on:{}, flags:{...t.flags} };
+  t.meals.forEach(m => {
+    state.guests[m.id] = m.guests;
+    m.dishes.forEach(d => state.on[m.id+':'+d] = true);
+  });
+  renderSetup();
+}
+
+function renderSetup(){
+  const t = TEMPLATES[state.tplKey];
+  document.getElementById('guestsRow').innerHTML = t.meals.map(m =>
+    `<div class="fg"><label>אורחים — ${m.name}</label><input type="number" min="1" value="${state.guests[m.id]}" oninput="state.guests['${m.id}']=+this.value||0"></div>`).join('');
+  document.getElementById('flags').innerHTML = Object.keys(state.flags).map(f =>
+    `<label class="flag"><input type="checkbox" ${state.flags[f]?'checked':''} onchange="state.flags['${f}']=this.checked"> ${FLAG_LABELS[f]}</label>`).join('');
+  document.getElementById('dishPicker').innerHTML = t.meals.map(m =>
+    `<div class="meal-block"><h3>${m.name}</h3>` + m.dishes.map(d => {
+      const k = m.id+':'+d, dd = DISHES[d];
+      return `<span class="dish-toggle ${state.on[k]?'on':''}" onclick="toggleDish('${k}',this)">${state.on[k]?'✓':'○'} ${dd.name}${dd.optional?` <small>(${dd.optional})</small>`:''}</span>`;
+    }).join('') + `</div>`).join('');
+}
+
+function toggleDish(k, el){
+  state.on[k] = !state.on[k];
+  el.classList.toggle('on', state.on[k]);
+  el.innerHTML = el.innerHTML.replace(/^(✓|○)/, state.on[k]?'✓':'○');
+}
+
+// ═══════════════════════════════════════════════
+//  חישוב
+// ═══════════════════════════════════════════════
+function compute(){
+  const t = TEMPLATES[state.tplKey];
+  const meals = t.meals.map(m => {
+    const active = m.dishes.filter(d => state.on[m.id+':'+d]);
+    const ctx = { g: state.guests[m.id]||0, flags: state.flags, has: d => active.includes(d) };
+    return { ...m, guests: ctx.g, dishes: active.map(d => ({ id:d, name:DISHES[d].name, ...DISHES[d].calc(ctx) })) };
+  });
+
+  // ציוד לפי כללי הספירה
+  const gear = {};  // name → {shared, use, station:{mealId:n}, why:Set, warn}
+  meals.forEach(m => m.dishes.forEach(d => (d.gear||[]).forEach(gi => {
+    const g = gear[gi.n] ||= { mode:gi.mode, shared:0, use:0, station:{}, why:new Set(), warn:false };
+    if (gi.mode==='shared')  g.shared = Math.max(g.shared, gi.q);
+    if (gi.mode==='use')     g.use += gi.q;
+    if (gi.mode==='station') g.station[m.id] = (g.station[m.id]||0) + gi.q;
+    g.why.add(d.name + (gi.why ? ' — '+gi.why : ''));
+    if (gi.warn) g.warn = true;
+  })));
+  const gearList = Object.entries(gear).map(([n,g]) => ({
+    n, warn:g.warn, why:[...g.why],
+    q: g.mode==='shared' ? g.shared : g.mode==='use' ? g.use : Math.max(0, ...Object.values(g.station)),
+    mode:g.mode,
+  }));
+
+  return { t, meals, gearList };
+}
+
+// ═══════════════════════════════════════════════
+//  הפקת הדפים
+// ═══════════════════════════════════════════════
+let lastPlan = null;
+const esc = s => String(s??'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function generate(){
+  const plan = compute();
+  lastPlan = plan;
+  const date = document.getElementById('date').value;
+  const dateStr = date ? new Date(date+'T12:00:00').toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'numeric',year:'numeric'}) : '';
+  const guestsStr = plan.meals.map(m => `${m.name} ${m.guests}`).join(' · ');
+  const head = (title) => `<div class="sheet-head"><h2>${title}</h2><div class="meta">${esc(plan.t.name)} · ${dateStr}<br>${guestsStr} איש</div></div>`;
+  let uid = 0;
+  const item = (html) => `<div class="item" data-k="${uid++}" onclick="tick(this)"><span class="box"></span><span class="txt">${html}</span></div>`;
+
+  // 1. הכנות מראש
+  let prep = '';
+  plan.meals.forEach(m => {
+    const rows = m.dishes.flatMap(d => (d.prep||[]).map(p => item(`${p.warn?'<span class="warn">⚠️ </span>':''}${esc(p.n)}<span class="why">${esc(d.name)}</span>`)));
+    if (rows.length) prep += `<div class="sec keep"><h4>${m.name}<span>${m.guests} איש</span></h4>${rows.join('')}</div>`;
+  });
+
+  // 2. ליקוט מוצרים
+  let pick = '';
+  plan.meals.forEach(m => {
+    const rows = m.dishes.filter(d => (d.pick||[]).length || (d.checks||[]).length).map(d =>
+      `<div class="grp"><div style="margin-top:6px;font-weight:800;font-size:.85rem;color:var(--navy);">${esc(d.name)}</div>` +
+      (d.pick||[]).map(p => item(`${esc(p.n)}${p.q!==''&&p.q!=null?`<span class="qty">${esc(p.q)}</span>`:''}${p.why?`<span class="why">${esc(p.why)}</span>`:''}${p.cap?`<span class="cap">${esc(p.cap)}</span>`:''}`)).join('') +
+      (d.checks||[]).map(c => item(`<span class="warn">⚠️ </span>${esc(c)}`)).join('') + `</div>`
+    );
+    if (rows.length) pick += `<div class="sec"><h4>${m.name}<span>${m.guests} איש</span></h4>${rows.join('')}</div>`;
+  });
+
+  // 3. ציוד
+  const byMode = {station:'עומד בעמדה (נספר לפי הארוחה הגדולה)', use:'מתכלה', shared:'כלי עבודה'};
+  let gear = '';
+  ['station','use','shared'].forEach(mode => {
+    const rows = plan.gearList.filter(g => g.mode===mode).sort((a,b)=>a.n.localeCompare(b.n,'he')).map(g =>
+      item(`${g.warn?'<span class="warn">⚠️ </span>':''}${esc(g.n)}<span class="qty">${g.q}</span><span class="why">${g.why.map(esc).join(' · ')}</span>`));
+    if (rows.length) gear += `<div class="sec"><h4>${byMode[mode]}</h4>${rows.join('')}</div>`;
+  });
+  gear += `<div class="note-box">הכמויות הן נקודת פתיחה — מאשרים באריזה. הקיטים בדף הבא.</div>`;
+
+  // 3ב. ארגז קבוע — קבוצות לפי תנאי
+  const allDishes = plan.meals.flatMap(m => m.dishes.map(d => d.id));
+  const hAll = d => allDishes.includes(d);
+  let crate = '';
+  const kitOn = c => c.when(hAll, state.flags, allDishes);
+  GENERAL.filter(kitOn).forEach(c => {
+    crate += `<div class="sec keep"><h4>${esc(c.g)}</h4>${c.items.map(i => typeof i==='string' ? item(esc(i)) : item(`${esc(i.n)}<span class="why">${esc(i.sub)}</span>`)).join('')}${c.note?`<div class="why" style="padding:2px 4px;">${esc(c.note)}</div>`:''}</div>`;
+  });
+  const skipped = GENERAL.filter(c => !kitOn(c)).map(c => c.g);
+  if (skipped.length) crate += `<div class="note-box">לא נכנס הפעם (לפי המנות והסימונים): ${skipped.map(esc).join(' · ')}</div>`;
+
+  // 4. הגשה ותזכורות
+  let serve = '';
+  plan.meals.forEach(m => {
+    serve += `<div class="sec"><h4>${m.name}</h4><table class="station"><tr><th>מנה</th><th>כלי הגשה</th><th>לוקחים עם</th><th>עומד על</th></tr>` +
+      m.dishes.map(d => `<tr><td>${esc(d.name)}</td><td>${esc(d.serve?.vessel||'')}</td><td>${esc(d.serve?.utensil||'')}</td><td>${esc(d.serve?.base||'')}</td></tr>`).join('') + `</table></div>`;
+  });
+  const notes = [...new Set([...plan.meals.flatMap(m => m.dishes.flatMap(d => d.notes||[])), ...(plan.t.eventNotes||[])])];
+  if (notes.length) serve += `<div class="sec"><h4>תזכורות</h4>${notes.map(n => item(esc(n))).join('')}</div>`;
+
+  const sheets = [
+    prep && ['prep','הכנות מראש',prep], ['pick','ליקוט מוצרים',pick], ['gear','ציוד למנות',gear],
+    ['kits','קיטים',crate], ['serve','הגשה ותזכורות',serve],
+  ].filter(Boolean);
+  document.getElementById('sheets').innerHTML = sheets.map(([k,t,b]) => `<div class="sheet" data-sheet="${k}">${head(t)}${k==='serve' ? b : `<div class="cols">${b}</div>`}</div>`).join('');
+  renderPrintPick(sheets);
+
+  document.getElementById('setup').style.display = 'none';
+  document.getElementById('output').style.display = 'block';
+  restoreChecks();
+  window.scrollTo(0,0);
+}
+
+// בחירת דפים להדפסה — נזכר במכשיר
+function renderPrintPick(sheets){
+  let off = [];
+  try { off = JSON.parse(localStorage.getItem('se-print-off')||'[]'); } catch(e){}
+  document.getElementById('printPick').innerHTML = sheets.map(([k,t]) =>
+    `<label class="flag" style="margin:2px 0;"><input type="checkbox" ${off.includes(k)?'':'checked'} onchange="setPrint('${k}',this.checked)"> ${t}</label>`).join('');
+  sheets.forEach(([k]) => document.querySelector(`.sheet[data-sheet="${k}"]`).classList.toggle('skip-print', off.includes(k)));
+}
+function setPrint(k, on){
+  let off = [];
+  try { off = JSON.parse(localStorage.getItem('se-print-off')||'[]'); } catch(e){}
+  off = off.filter(x => x!==k); if (!on) off.push(k);
+  try { localStorage.setItem('se-print-off', JSON.stringify(off)); } catch(e){}
+  document.querySelector(`.sheet[data-sheet="${k}"]`).classList.toggle('skip-print', !on);
+}
+
+function backToSetup(){
+  document.getElementById('output').style.display = 'none';
+  document.getElementById('setup').style.display = 'block';
+}
+
+// סימונים נשמרים במכשיר, לפי תבנית + תאריך
+const checksKey = () => 'se-checks:' + state.tplKey + ':' + document.getElementById('date').value;
+function tick(el){
+  el.classList.toggle('done');
+  el.querySelector('.box').textContent = el.classList.contains('done') ? '✓' : '';
+  const done = [...document.querySelectorAll('.item.done')].map(e => e.dataset.k);
+  try { localStorage.setItem(checksKey(), JSON.stringify(done)); } catch(e){}
+}
+function restoreChecks(){
+  let done = [];
+  try { done = JSON.parse(localStorage.getItem(checksKey())||'[]'); } catch(e){}
+  done.forEach(k => { const el = document.querySelector(`.item[data-k="${k}"]`); if (el){ el.classList.add('done'); el.querySelector('.box').textContent='✓'; } });
+}
+function resetChecks(){
+  try { localStorage.removeItem(checksKey()); } catch(e){}
+  document.querySelectorAll('.item.done').forEach(el => { el.classList.remove('done'); el.querySelector('.box').textContent=''; });
+}
+
+// ═══════════════════════════════════════════════
+//  אמלפי — הזמנה נפרדת לכל ארוחה (כך מנה שחוזרת, כמו קיסר, נספרת פעמיים)
+//  ירקות שאין להם מנה באמלפי נשלחים בשדה missing ומופיעים על כרטיס ההזמנה
+// ═══════════════════════════════════════════════
+async function sendToAmalfi(){
+  if (!lastPlan) return;
+  if (!confirm('לשלוח לאמלפי הזמנה לכל ארוחה?')) return;
+  const { data: amalfiDishes, error: e1 } = await sbA.from('dishes').select('id, name');
+  if (e1) { showToast('אמלפי לא זמין: ' + e1.message, 'error'); return; }
+  const byId = new Map((amalfiDishes||[]).map(a => [a.id, a.name]));
+  const date = document.getElementById('date').value;
+  const dateTag = date ? (+date.slice(8,10)) + '.' + (+date.slice(5,7)) : '';
+  let ok = 0;
+  for (const m of lastPlan.meals) {
+    const items = [...new Set(m.dishes.map(d => byId.get(d.amalfi)).filter(Boolean))];
+    const extra = m.dishes.flatMap(d => (d.pick||[]).filter(p => p.veg).map(p => p.n + (p.q!==''?' ' + p.q:'')));
+    if (!items.length && !extra.length) { ok++; continue; }
+    const payload = {
+      event_name: [lastPlan.t.name, '– ' + m.name, dateTag ? '· ' + dateTag : ''].filter(Boolean).join(' '),
+      guests: m.guests, items, status:'pending', created_at:new Date().toISOString(),
+    };
+    if (extra.length) payload.missing = extra;
+    let { error } = await sbA.from('veggie_orders').insert(payload);
+    if (error && payload.missing) { delete payload.missing; ({ error } = await sbA.from('veggie_orders').insert(payload)); }
+    if (!error) ok++;
+  }
+  showToast(ok === lastPlan.meals.length ? 'נשלח לאמלפי ✓' : `${ok}/${lastPlan.meals.length} נשלחו`, ok === lastPlan.meals.length ? '' : 'error');
+}
+
+function showToast(msg, type=''){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast show ' + type;
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+init();
+</script>
+</body>
+</html>
